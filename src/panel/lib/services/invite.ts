@@ -76,18 +76,24 @@ interface InviterRow {
   invitedCount: number
 }
 
-/** 一次查完「我的邀请人 + 我邀请了多少人」 */
-async function selectInviter(userId: string): Promise<InviterRow> {
+/**
+ * 「我的邀请人 + 我邀请了多少人」的查询。
+ * 单独导出是为了让测试能校验生成的 SQL（别名表在 sql 模板里容易渲染错）。
+ */
+export function inviteRelationQuery(userId: string) {
   const inviter = alias(users, 'inviter')
   const invited = alias(users, 'invited')
 
-  const [row] = await db
+  return db
     .select({
       inviterId: users.invitedById,
       inviterUsername: inviter.username,
       inviterEmail: inviter.email,
+      // 子查询里必须显式写真实表名：sql 模板渲染 alias 时只输出别名，
+      // 写成 from ${invited} 会变成 from "invited" 而报 relation does not exist
       invitedCount: sql<number>`(
-        select count(*)::int from ${invited}
+        select count(*)::int
+        from ${users} as ${invited}
         where ${invited.invitedById} = ${users.id}
       )`
     })
@@ -95,6 +101,11 @@ async function selectInviter(userId: string): Promise<InviterRow> {
     .leftJoin(inviter, eq(inviter.id, users.invitedById))
     .where(eq(users.id, userId))
     .limit(1)
+}
+
+/** 一次查完「我的邀请人 + 我邀请了多少人」 */
+async function selectInviter(userId: string): Promise<InviterRow> {
+  const [row] = await inviteRelationQuery(userId)
 
   return {
     inviterId: row?.inviterId ?? null,
