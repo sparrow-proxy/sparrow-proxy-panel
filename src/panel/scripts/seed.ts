@@ -59,7 +59,8 @@ async function main() {
       roleCode: 'superadmin',
       status: 'active',
       balance: '128.00',
-      lastLoginAt: new Date()
+      lastLoginAt: new Date(),
+      inviteCode: 'SPARROWADM'
     })
     .returning()
 
@@ -72,7 +73,9 @@ async function main() {
       roleCode: 'user',
       status: 'active',
       balance: '20.00',
-      lastLoginAt: daysFromNow(-1)
+      lastLoginAt: daysFromNow(-1),
+      inviteCode: 'SPARROWLIL',
+      invitedById: admin.id
     })
     .returning()
 

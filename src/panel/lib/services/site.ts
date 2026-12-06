@@ -18,6 +18,8 @@ export interface SiteConfig {
   /** settings.site.announcement 里的一行公告 */
   announcement: string
   registerOpen: boolean
+  /** 仅邀请码注册：注册页据此把邀请码变成必填 */
+  inviteRequired: boolean
   announcements: SiteAnnouncement[]
 }
 
@@ -95,6 +97,7 @@ export async function getSiteConfig(): Promise<SiteConfig> {
     icp: asString(site.icp),
     announcement: inline,
     registerOpen: asBoolean(register.open, true),
+    inviteRequired: asBoolean(register.inviteRequired, false),
     announcements: list
   }
 }

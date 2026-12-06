@@ -109,6 +109,19 @@ export default function AdminUsersPage() {
       cell: ({ row }) => <span className="font-mono text-sm tabular-nums">{row.original.subscriptionCount}</span>
     },
     {
+      id: 'inviter',
+      header: '邀请来源',
+      cell: ({ row }) =>
+        row.original.inviter ? (
+          <div className="flex flex-col">
+            <span className="text-xs">{row.original.inviter.username}</span>
+            <span className="font-mono text-xs text-muted-foreground">{row.original.inviter.email}</span>
+          </div>
+        ) : (
+          <span className="text-xs text-muted-foreground">—</span>
+        )
+    },
+    {
       accessorKey: 'createdAt',
       header: '注册时间',
       cell: ({ row }) => <span className="text-xs text-muted-foreground">{formatDate(row.original.createdAt)}</span>

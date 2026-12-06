@@ -43,6 +43,13 @@
       "when": 1796387137650,
       "tag": "0005_hard_ultimates",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796500000000,
+      "tag": "0006_user_invite_code",
+      "breakpoints": true
     }
   ]
 }

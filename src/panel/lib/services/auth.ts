@@ -9,9 +9,12 @@ import { issueCode, issueResetCode, verifyCode, verifyResetCode } from '@/lib/au
 import { resolveMailProvider, sendMail } from '@/lib/notify'
 import {
   buildLoginCodeMessage,
+  buildRegisterCodeMessage,
   buildResetCodeMessage,
   exposesDevCode
 } from '@/lib/services/mail'
+import { getRegisterConfig } from '@/lib/services/settings'
+import { generateInviteCode, isValidInviteCode, normalizeInviteCode } from '@/lib/invite/code'
 
 /**
  * 认证域服务层：登录 / 注册 / 退出。
@@ -50,6 +53,8 @@ export interface RegisterInput extends ClientMeta {
   code: string
   password: string
   confirmPassword: string
+  /** 邀请码；站点开启「仅邀请码注册」时必填 */
+  inviteCode?: string
 }
 
 export interface RegisterResult {
@@ -154,22 +159,75 @@ export async function register(input: RegisterInput): Promise<RegisterResult> {
     throw new ApiError(409, 'USER_EMAIL_TAKEN', '该邮箱已注册', { field: 'email' })
   }
 
+  // 邀请码校验放在验证码之后：先证明邮箱可用，再谈邀请关系
+  const inviter = await resolveInviter(input.inviteCode)
   const passwordHash = await hashPassword(input.password)
-  const [user] = await db
-    .insert(users)
-    .values({
-      email,
-      username: email.split('@')[0],
-      passwordHash,
-      roleCode: 'user',
-      status: 'active'
-    })
-    .returning({ id: users.id, email: users.email, username: users.username })
 
-  await createSession(user.id, { ip: input.ip, userAgent: input.userAgent })
-  await recordLogin({ userId: user.id, email, success: true, reason: 'register' })
+  // 邀请码随机生成，撞唯一索引的概率极低；真撞上就重试，而不是抛 500
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      const [user] = await db
+        .insert(users)
+        .values({
+          email,
+          username: email.split('@')[0],
+          passwordHash,
+          roleCode: 'user',
+          status: 'active',
+          inviteCode: generateInviteCode(),
+          invitedById: inviter?.id ?? null
+        })
+        .returning({ id: users.id, email: users.email, username: users.username })
 
-  return { user, permissions: [] }
+      await createSession(user.id, { ip: input.ip, userAgent: input.userAgent })
+      await recordLogin({ userId: user.id, email, success: true, reason: 'register' })
+
+      return { user, permissions: [] }
+    } catch (error) {
+      const isInviteCollision =
+        attempt < 3 &&
+        typeof error === 'object' &&
+        error !== null &&
+        (error as { code?: string }).code === '23505' &&
+        String((error as { constraint?: string }).constraint ?? '').includes('invite_code')
+      if (!isInviteCollision) throw error
+    }
+  }
+}
+
+/**
+ * 解析邀请人。
+ * - 站点开启「仅邀请码注册」→ 没填 / 填错都拒绝
+ * - 未开启 → 填了才记录邀请关系，填错同样拒绝（避免用户以为自己绑定成功了）
+ */
+async function resolveInviter(rawCode: string | undefined): Promise<{ id: string } | null> {
+  const { inviteRequired } = await getRegisterConfig()
+  const code = normalizeInviteCode(rawCode)
+
+  if (!code) {
+    if (inviteRequired) {
+      throw new ApiError(422, 'INVITE_CODE_REQUIRED', '本站仅限邀请注册，请填写邀请码', {
+        field: 'inviteCode'
+      })
+    }
+    return null
+  }
+
+  if (!isValidInviteCode(code)) {
+    throw new ApiError(422, 'INVITE_CODE_INVALID', '邀请码格式不正确', { field: 'inviteCode' })
+  }
+
+  const [inviter] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.inviteCode, code))
+    .limit(1)
+
+  if (!inviter) {
+    throw new ApiError(422, 'INVITE_CODE_INVALID', '邀请码无效或已失效', { field: 'inviteCode' })
+  }
+
+  return inviter
 }
 
 /** 退出登录：删掉指定会话，并清掉客户端 cookie */
@@ -189,18 +247,28 @@ export interface EmailCodeResult {
   devCode?: string
 }
 
+/** 验证码用途：决定邮件标题与文案 */
+export type EmailCodePurpose = 'register' | 'login'
+
 /**
- * 发送登录/注册验证码。
+ * 发送邮箱验证码。
+ * 当前只有注册流程会用到（登录是密码登录，找回密码走 requestPasswordReset），
+ * 因此邮件文案按「注册」组装；purpose 保留给后续可能的验证码登录。
  * 配置了真实 provider（Resend）→ 真发信且不回传 devCode；
  * log provider 或未配置 → 走日志并回传 devCode。
  */
-export async function sendLoginCode(emailInput: string): Promise<EmailCodeResult> {
+export async function sendLoginCode(
+  emailInput: string,
+  purpose: EmailCodePurpose = 'register'
+): Promise<EmailCodeResult> {
   const email = emailInput.toLowerCase()
   const code = issueCode(email)
   const provider = await resolveMailProvider()
 
   if (provider) {
-    await sendMail(buildLoginCodeMessage(email, code), provider)
+    const message =
+      purpose === 'login' ? buildLoginCodeMessage(email, code) : buildRegisterCodeMessage(email, code)
+    await sendMail(message, provider)
   }
 
   return exposesDevCode(provider)

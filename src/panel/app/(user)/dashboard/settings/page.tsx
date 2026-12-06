@@ -1,7 +1,8 @@
 'use client'
 
-import { Bell, KeyRound, Palette, ShieldCheck, UserRound } from 'lucide-react'
+import { Bell, KeyRound, Palette, ShieldCheck, Ticket, UserRound } from 'lucide-react'
 import { PageHeader } from '@/components/common/page-header'
+import { InvitePanel } from '@/components/user/invite-panel'
 import {
   AppearancePanel,
   NotificationForm,
@@ -17,7 +18,7 @@ export default function SettingsPage() {
     <>
       <PageHeader
         title="个人设置"
-        description="账号资料、登录密码、登录设备与 API Token。"
+        description="账号资料、登录密码、登录设备、邀请与 API Token。"
       />
 
       <Tabs defaultValue="profile" className="gap-4">
@@ -33,6 +34,10 @@ export default function SettingsPage() {
           <TabsTrigger value="notification">
             <Bell data-icon aria-hidden="true" />
             通知
+          </TabsTrigger>
+          <TabsTrigger value="invite">
+            <Ticket data-icon aria-hidden="true" />
+            邀请
           </TabsTrigger>
           <TabsTrigger value="appearance">
             <Palette data-icon aria-hidden="true" />
@@ -88,6 +93,18 @@ export default function SettingsPage() {
             </CardHeader>
             <CardContent>
               <AppearancePanel />
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="invite">
+          <Card>
+            <CardHeader>
+              <CardTitle>邀请好友</CardTitle>
+              <CardDescription>我的邀请码与邀请链接，以及邀请来源和我邀请的人。</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <InvitePanel />
             </CardContent>
           </Card>
         </TabsContent>

@@ -54,6 +54,7 @@
 | `TOKEN_*` | 编程凭据（PAT） | `TOKEN_SCOPE_DENIED` `TOKEN_NOT_FOUND` |
 | `MCP_*` | MCP 运营端点 | `MCP_DISABLED` `MCP_AUTH_REQUIRED` `MCP_TOKEN_INVALID` `MCP_CONFIRM_REQUIRED` `MCP_RATE_LIMITED` |
 | `USER_*` | 用户 | `USER_NOT_FOUND` `USER_DISABLED` `USER_EMAIL_TAKEN` `USER_USERNAME_TAKEN` |
+| `INVITE_*` | 邀请码 | `INVITE_CODE_REQUIRED` `INVITE_CODE_INVALID` |
 | `PLAN_*` | 商品 | `PLAN_OUT_OF_STOCK` `PLAN_INACTIVE` |
 | `ORDER_*` | 订单 | `ORDER_NOT_FOUND` `ORDER_ALREADY_PAID` `ORDER_EXPIRED` |
 | `PAY_*` | 支付 | `PAY_SIGN_INVALID` `PAY_GATEWAY_UNAVAILABLE` `PAY_AMOUNT_MISMATCH` |
@@ -196,7 +197,7 @@ METHOD \n PATH \n TIMESTAMP \n NONCE \n SHA256(body)
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| POST | `/api/v1/auth/register` | 注册（邮箱 + 密码 + 验证码） |
+| POST | `/api/v1/auth/register` | 注册（邮箱 + 密码 + 验证码 + 可选邀请码；开启「仅邀请码注册」时邀请码必填，缺失 422 `INVITE_CODE_REQUIRED`，无效 422 `INVITE_CODE_INVALID`） |
 | POST | `/api/v1/auth/login` | 登录 |
 | POST | `/api/v1/auth/logout` | 登出 |
 | POST | `/api/v1/auth/email-code` | 发送邮箱验证码（注册/找回密码共用） |
@@ -225,6 +226,8 @@ METHOD \n PATH \n TIMESTAMP \n NONCE \n SHA256(body)
 | GET | `/api/v1/user/tokens` | API Token 列表（只回 prefix / scopes / createdAt / lastUsedAt / expiresAt / revokedAt）；**不接受 PAT** |
 | POST | `/api/v1/user/tokens` | 创建 Token（`name` / `scopes` / `expiresInDays`；明文只在响应里返回一次，库内只存 sha256 + 前缀） |
 | DELETE | `/api/v1/user/tokens/{id}` | 吊销 Token（幂等；非本人 404 `TOKEN_NOT_FOUND`） |
+| GET | `/api/v1/user/invite` | 我的邀请码 / 已邀请人数 / 邀请来源（邀请人邮箱打码） |
+| GET | `/api/v1/user/invite/users` | 我邀请的人（邮箱打码，最多 100 条） |
 | GET | `/api/v1/user/notifications` | 站内信 |
 
 ---
@@ -253,7 +256,8 @@ METHOD \n PATH \n TIMESTAMP \n NONCE \n SHA256(body)
 | GET | `/admin/node-groups` | `admin:node:read` |
 | GET | `/admin/node-certificates` | `admin:node:read` |
 | POST | `/admin/node-certificates` | `admin:node:write`（含 ACME 申请） |
-| GET | `/admin/users` | `admin:user:read` |
+| GET | `/admin/users` | `admin:user:read`（列表含 `inviter` 邀请来源） |
+| GET | `/admin/users/{id}/invite` | `admin:user:read`（邀请码 / 邀请人完整邮箱 / 已邀请人数） |
 | PATCH | `/admin/users/{id}` | `admin:user:write`（角色、状态、备注） |
 | POST | `/admin/users/{id}/balance` | `admin:user:balance` |
 | POST | `/admin/users/{id}/subscription` | `admin:user:write`（手工开通） |

@@ -1,6 +1,7 @@
 import 'server-only'
 import type { z } from 'zod'
 import { and, desc, eq, ilike, ne, or, sql } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/pg-core'
 import { db } from '@/lib/db'
 import { roles, sessions, subscriptions, users } from '@/lib/db/schema'
 import { ApiError } from '@/lib/api/response'
@@ -47,6 +48,8 @@ export interface AdminUserListItem {
   lastLoginAt: string | null
   createdAt: string
   subscriptionCount: number
+  /** 邀请人（邀请来源）；自己注册 / 站点初始化账号为 null */
+  inviter: { id: string; email: string; username: string } | null
 }
 
 export interface AdminUserDetail {
@@ -94,6 +97,7 @@ export async function listUsers(
   const role = filters.role?.trim() ?? ''
   const status = filters.status?.trim() ?? ''
   const offset = (filters.page - 1) * filters.pageSize
+  const inviter = alias(users, 'inviter')
 
   const conditions = []
   if (keyword) {
@@ -123,6 +127,9 @@ export async function listUsers(
       twofaEnabled: users.twofaEnabled,
       lastLoginAt: users.lastLoginAt,
       createdAt: users.createdAt,
+      inviterId: inviter.id,
+      inviterEmail: inviter.email,
+      inviterUsername: inviter.username,
       subscriptionCount: sql<number>`(
         select count(*)::int from ${subscriptions}
         where ${subscriptions.userId} = ${users.id}
@@ -131,6 +138,7 @@ export async function listUsers(
     })
     .from(users)
     .leftJoin(roles, eq(roles.code, users.roleCode))
+    .leftJoin(inviter, eq(inviter.id, users.invitedById))
     .where(where)
     .orderBy(desc(users.createdAt))
     .limit(filters.pageSize)
@@ -156,7 +164,14 @@ export async function listUsers(
       twofaEnabled: row.twofaEnabled,
       lastLoginAt: row.lastLoginAt ? row.lastLoginAt.toISOString() : null,
       createdAt: row.createdAt.toISOString(),
-      subscriptionCount: Number(row.subscriptionCount ?? 0)
+      subscriptionCount: Number(row.subscriptionCount ?? 0),
+      inviter: row.inviterId
+        ? {
+            id: row.inviterId,
+            email: row.inviterEmail ?? '',
+            username: row.inviterUsername ?? ''
+          }
+        : null
     })),
     total: Number(countRow?.total ?? 0)
   }

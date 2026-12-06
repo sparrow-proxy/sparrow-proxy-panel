@@ -11,6 +11,7 @@ export const POST = route(async (req: Request) => {
       code: body.code,
       password: body.password,
       confirmPassword: body.confirmPassword,
+      inviteCode: body.inviteCode,
       ip: clientIp(req),
       userAgent: req.headers.get('user-agent') ?? undefined
     })

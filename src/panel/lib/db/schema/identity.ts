@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
 import {
+  type AnyPgColumn,
   boolean,
   index,
   integer,
@@ -38,6 +39,12 @@ export const users = pgTable(
     twofaEnabled: boolean('twofa_enabled').notNull().default(false),
     twofaSecret: text('twofa_secret'),
     telegramId: text('telegram_id'),
+    /** 本人的邀请码（唯一）；注册时带上谁的码，invitedById 就指向谁 */
+    inviteCode: text('invite_code').notNull(),
+    /** 邀请人；站点初始化后的第一个账号没有邀请人 */
+    invitedById: uuid('invited_by_id').references((): AnyPgColumn => users.id, {
+      onDelete: 'set null'
+    }),
     lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
     remark: text('remark'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -46,6 +53,8 @@ export const users = pgTable(
   (table) => [
     uniqueIndex('users_email_lower_idx').on(sql`lower(${table.email})`),
     uniqueIndex('users_username_lower_idx').on(sql`lower(${table.username})`),
+    uniqueIndex('users_invite_code_idx').on(table.inviteCode),
+    index('users_invited_by_idx').on(table.invitedById),
     index('users_status_idx').on(table.status),
     index('users_created_at_idx').on(table.createdAt)
   ]

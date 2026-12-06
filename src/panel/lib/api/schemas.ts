@@ -11,7 +11,9 @@ export const registerSchema = z.object({
   email: z.string().email('请输入合法邮箱'),
   code: z.string().min(4, '请输入验证码'),
   password: z.string().min(8, '密码至少 8 位'),
-  confirmPassword: z.string().min(8, '请再次输入密码')
+  confirmPassword: z.string().min(8, '请再次输入密码'),
+  /** 邀请码：站点开启「仅邀请码注册」时必填，其余情况可选（填了就会记录邀请关系） */
+  inviteCode: z.string().trim().max(32).optional()
 })
 
 export const changePasswordSchema = z.object({

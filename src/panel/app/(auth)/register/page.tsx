@@ -5,20 +5,23 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Controller, useForm } from 'react-hook-form'
+import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { z } from 'zod'
-import { ArrowRight, MailCheck } from 'lucide-react'
+import { ArrowRight, MailCheck, Ticket } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { ApiClientError, apiFetch } from '@/lib/api/client'
+import { fetchOptional } from '@/lib/api/optional'
 
 const registerSchema = z
   .object({
     email: z.string().min(1, '请输入邮箱').email('邮箱格式不正确'),
     code: z.string().regex(/^\d{6}$/, '请输入 6 位数字验证码'),
+    inviteCode: z.string().max(32, '邀请码最多 32 位').optional(),
     password: z.string().min(8, '密码至少 8 位'),
     confirmPassword: z.string().min(1, '请再次输入密码'),
     terms: z.boolean()
@@ -37,11 +40,32 @@ type RegisterValues = z.infer<typeof registerSchema>
 export default function RegisterPage() {
   const router = useRouter()
   const [countdown, setCountdown] = useState(0)
+
   const form = useForm<RegisterValues>({
     resolver: zodResolver(registerSchema),
-    defaultValues: { email: '', code: '', password: '', confirmPassword: '', terms: false }
+    defaultValues: {
+      email: '',
+      code: '',
+      inviteCode: '',
+      password: '',
+      confirmPassword: '',
+      terms: false
+    }
   })
   const { errors, isSubmitting } = form.formState
+
+  // 站点是否强制邀请码：决定邀请码输入框是否必填
+  const site = useQuery({
+    queryKey: ['site-register'],
+    queryFn: () => fetchOptional<{ registerOpen: boolean; inviteRequired: boolean }>('/api/v1/public/site')
+  })
+  const inviteRequired = site.data?.inviteRequired ?? false
+
+  // 邀请链接 /register?invite=XXXX 直接把码填进表单（只在挂载后读一次，避免 SSR 水合不一致）
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get('invite')
+    if (code) form.setValue('inviteCode', code.trim().toUpperCase())
+  }, [form])
 
   useEffect(() => {
     if (countdown <= 0) return
@@ -79,6 +103,12 @@ export default function RegisterPage() {
   }
 
   async function onSubmit(values: RegisterValues) {
+    const inviteCode = values.inviteCode?.trim()
+    if (inviteRequired && !inviteCode) {
+      form.setError('inviteCode', { message: '本站仅限邀请注册，请填写邀请码' })
+      return
+    }
+
     try {
       await apiFetch('/api/v1/auth/register', {
         method: 'POST',
@@ -86,7 +116,8 @@ export default function RegisterPage() {
           email: values.email,
           code: values.code,
           password: values.password,
-          confirmPassword: values.confirmPassword
+          confirmPassword: values.confirmPassword,
+          inviteCode: inviteCode || undefined
         }
       })
       toast.success('注册成功，正在进入控制台')
@@ -98,6 +129,7 @@ export default function RegisterPage() {
         if (
           field === 'email' ||
           field === 'code' ||
+          field === 'inviteCode' ||
           field === 'password' ||
           field === 'confirmPassword'
         ) {
@@ -161,6 +193,28 @@ export default function RegisterPage() {
                 <FieldDescription>
                   <MailCheck className="mr-1 inline size-3.5 align-[-2px]" />
                   验证码有效期 10 分钟，演示环境会直接展示并自动填入。
+                </FieldDescription>
+              </Field>
+
+              <Field data-invalid={!!errors.inviteCode}>
+                <FieldLabel htmlFor="inviteCode">
+                  邀请码{inviteRequired ? '' : '（选填）'}
+                </FieldLabel>
+                <Input
+                  id="inviteCode"
+                  autoComplete="off"
+                  placeholder="10 位字母数字"
+                  maxLength={32}
+                  className="font-mono uppercase"
+                  aria-invalid={!!errors.inviteCode}
+                  {...form.register('inviteCode')}
+                />
+                <FieldError errors={[errors.inviteCode]} />
+                <FieldDescription>
+                  <Ticket className="mr-1 inline size-3.5 align-[-2px]" />
+                  {inviteRequired
+                    ? '本站仅限邀请注册，请向邀请人索取邀请码或邀请链接。'
+                    : '有邀请码就填上，会记录邀请关系；没有可以留空。'}
                 </FieldDescription>
               </Field>
 

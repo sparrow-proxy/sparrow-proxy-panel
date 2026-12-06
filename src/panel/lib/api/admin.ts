@@ -21,6 +21,15 @@ export interface AdminUserDto {
   lastLoginAt: string | null
   createdAt: string
   subscriptionCount: number
+  /** 邀请来源；无邀请人时为 null */
+  inviter: { id: string; email: string; username: string } | null
+}
+
+/** 管理端某个用户的邀请关系（邀请码 + 邀请人 + 已邀请人数） */
+export interface AdminInviteRelationDto {
+  code: string
+  inviter: { id: string; username: string; email: string } | null
+  invitedCount: number
 }
 
 export interface UserSessionDto {
@@ -236,6 +245,14 @@ export function useUserSessions(userId: string | null) {
     queryKey: ['user-sessions', userId],
     enabled: Boolean(userId),
     queryFn: () => apiFetch<UserSessionDto[]>(`/api/v1/admin/users/${userId}/sessions`)
+  })
+}
+
+export function useUserInvite(userId: string | null) {
+  return useQuery({
+    queryKey: ['user-invite', userId],
+    enabled: Boolean(userId),
+    queryFn: () => apiFetch<AdminInviteRelationDto>(`/api/v1/admin/users/${userId}/invite`)
   })
 }
 

@@ -33,6 +33,8 @@ PostgreSQL 17 + Drizzle。所有表使用 `uuid` 主键（`gen_random_uuid()`，
 | traffic_limit | bigint | 账户级总配额（0 = 不限） |
 | traffic_used | bigint | 冗余累计，列表页直接读 |
 | last_login_at | timestamptz | |
+| invite_code | text unique | 本人邀请码，10 位去易混淆字符；账号创建时生成 |
+| invited_by_id | uuid → users | 邀请人（邀请来源），set null |
 | register_ip | inet | |
 | telegram_id | text unique | |
 | email_verified_at | timestamptz | |
@@ -41,7 +43,7 @@ PostgreSQL 17 + Drizzle。所有表使用 `uuid` 主键（`gen_random_uuid()`，
 | remark | text | 管理员备注 |
 | created_at / updated_at | timestamptz | |
 
-索引：`email` unique、`username` unique、`status`（部分索引 `WHERE status='active'`）、`created_at`、`telegram_id` unique
+索引：`email` unique、`username` unique、`invite_code` unique、`invited_by_id`、`status`（部分索引 `WHERE status='active'`）、`created_at`、`telegram_id` unique
 
 ### roles / permissions / role_permissions
 

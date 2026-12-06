@@ -5,6 +5,7 @@ import { auditLogs, roles, settings, users } from '@/lib/db/schema'
 import { ApiError } from '@/lib/api/response'
 import { hashPassword } from '@/lib/auth/password'
 import { PERMISSIONS } from '@sparrow/contracts'
+import { generateInviteCode } from '@/lib/invite/code'
 
 export interface SetupStatus {
   initialized: boolean
@@ -92,7 +93,8 @@ export async function initializeSite(
         username: input.username,
         passwordHash,
         roleCode: 'superadmin',
-        status: 'active'
+        status: 'active',
+        inviteCode: generateInviteCode()
       })
       .returning({ id: users.id, email: users.email })
 

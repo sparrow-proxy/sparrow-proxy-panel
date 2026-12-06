@@ -68,6 +68,24 @@ export interface ProfileDto {
   lastLoginAt: string | null
 }
 
+/** 我的邀请信息 */
+export interface InviteSummaryDto {
+  /** 本人的邀请码 */
+  code: string
+  /** 已成功邀请的人数 */
+  invitedCount: number
+  /** 邀请人（自己被谁邀请来的），没有则为 null */
+  inviter: { id: string; username: string; emailMasked: string } | null
+}
+
+/** 我邀请来的人（邮箱打码） */
+export interface InvitedUserDto {
+  id: string
+  username: string
+  emailMasked: string
+  createdAt: string
+}
+
 /** 登录设备；current 标记当前正在使用的会话 */
 export interface SessionDto {
   id: string

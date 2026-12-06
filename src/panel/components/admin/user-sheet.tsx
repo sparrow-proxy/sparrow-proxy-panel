@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { CopyButton } from '@/components/common/copy-button'
 import { EmptyState } from '@/components/common/empty-state'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -21,6 +22,7 @@ import {
   useAdjustBalance,
   useKickSession,
   useUpdateUser,
+  useUserInvite,
   useUserSessions,
   type AdminUserDto
 } from '@/lib/api/admin'
@@ -84,6 +86,7 @@ function UserSheetBody({ user, open, onOpenChange }: Omit<UserSheetProps, 'user'
   const [banReason, setBanReason] = useState(user.remark ?? '')
 
   const sessions = useUserSessions(open ? user.id : null)
+  const invite = useUserInvite(open ? user.id : null)
   const updateUser = useUpdateUser()
   const adjustBalance = useAdjustBalance()
   const kickSession = useKickSession(user.id)
@@ -160,6 +163,7 @@ function UserSheetBody({ user, open, onOpenChange }: Omit<UserSheetProps, 'user'
           <Tabs defaultValue="profile">
             <TabsList className="w-full">
               <TabsTrigger value="profile">资料</TabsTrigger>
+              <TabsTrigger value="invite">邀请</TabsTrigger>
               <TabsTrigger value="sessions">会话</TabsTrigger>
               <TabsTrigger value="balance">余额</TabsTrigger>
               <TabsTrigger value="ban">封禁</TabsTrigger>
@@ -226,6 +230,17 @@ function UserSheetBody({ user, open, onOpenChange }: Omit<UserSheetProps, 'user'
                   </Select>
                 </Field>
                 <Field className="sm:col-span-2">
+                  <FieldLabel>邀请来源</FieldLabel>
+                  {user.inviter ? (
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-sm">{user.inviter.username}</span>
+                      <span className="font-mono text-xs text-muted-foreground">{user.inviter.email}</span>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">无（直接注册）</p>
+                  )}
+                </Field>
+                <Field className="sm:col-span-2">
                   <FieldLabel>流量用量</FieldLabel>
                   <QuotaBar used={user.trafficUsed} limit={user.trafficLimit} />
                 </Field>
@@ -246,6 +261,46 @@ function UserSheetBody({ user, open, onOpenChange }: Omit<UserSheetProps, 'user'
                   </Button>
                 </div>
               </FieldGroup>
+            </TabsContent>
+
+            <TabsContent value="invite" className="pt-4">
+              {invite.isLoading ? (
+                <Skeleton className="h-32 w-full" />
+              ) : invite.isError || !invite.data ? (
+                <p className="text-xs text-muted-foreground">邀请关系加载失败，请关闭后重试。</p>
+              ) : (
+                <FieldGroup>
+                  <Field>
+                    <FieldLabel>邀请来源</FieldLabel>
+                    {invite.data.inviter ? (
+                      <div className="flex flex-col gap-0.5">
+                        <span className="text-sm">{invite.data.inviter.username}</span>
+                        <span className="font-mono text-xs text-muted-foreground">
+                          {invite.data.inviter.email}
+                        </span>
+                      </div>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">无（直接注册或站点初始化账号）</p>
+                    )}
+                  </Field>
+
+                  <Field>
+                    <FieldLabel>TA 的邀请码</FieldLabel>
+                    <div className="flex items-center gap-2">
+                      <Input value={invite.data.code} readOnly className="font-mono uppercase" />
+                      <CopyButton value={invite.data.code} label="复制" className="shrink-0" />
+                    </div>
+                    <FieldDescription>
+                      邀请码在账号创建时生成，长期有效；用户端「个人设置 → 邀请」可自行查看与分享。
+                    </FieldDescription>
+                  </Field>
+
+                  <Field>
+                    <FieldLabel>TA 邀请的人数</FieldLabel>
+                    <p className="font-mono text-sm tabular-nums">{invite.data.invitedCount}</p>
+                  </Field>
+                </FieldGroup>
+              )}
             </TabsContent>
 
             <TabsContent value="sessions" className="flex flex-col gap-3 pt-4">

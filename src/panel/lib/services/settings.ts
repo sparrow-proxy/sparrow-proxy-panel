@@ -90,6 +90,15 @@ export async function getSettings(): Promise<SettingsView> {
   return toSettingsView(await readSections())
 }
 
+/** 注册策略的轻量读取（注册接口只需要这一个开关） */
+export async function getRegisterConfig(): Promise<SectionValues['register']> {
+  const rows = await db.select().from(settings).where(eq(settings.key, 'register')).limit(1)
+  return {
+    ...DEFAULTS.register,
+    ...(parseJson<Partial<SectionValues['register']>>(rows[0]?.value) ?? {})
+  }
+}
+
 /**
  * 服务端内部读取邮件原始配置（含明文密钥）。
  * 仅供 lib/notify 解析 provider 使用，绝不能直接返回给 HTTP 响应。
