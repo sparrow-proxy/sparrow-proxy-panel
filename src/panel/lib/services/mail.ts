@@ -73,6 +73,43 @@ export function exposesDevCode(provider: MailProvider | null): boolean {
   return !provider || provider.key === 'notify-log'
 }
 
+/* --------------------------------- 工单 ---------------------------------- */
+
+export interface TicketCreatedMail {
+  to: string
+  assigneeName: string
+  ticketNo: string
+  subject: string
+  categoryName: string
+  fromUser: string
+  content: string
+  /** 管理端工单页链接 */
+  url: string
+}
+
+/** 新工单提醒处理人 */
+export function buildTicketCreatedMessage(input: TicketCreatedMail): MailMessage {
+  const preview = input.content.length > 500 ? `${input.content.slice(0, 500)}…` : input.content
+
+  return {
+    to: input.to,
+    subject: `新工单 ${input.ticketNo}：${input.subject}`,
+    html: layout(
+      `新工单 ${input.ticketNo}`,
+      `<p style="margin:0 0 16px;font-size:14px;line-height:1.6">${input.assigneeName}，你有一个新的工单待处理：</p>
+       <table style="width:100%;border-collapse:collapse;font-size:14px;line-height:1.6">
+         <tr><td style="padding:4px 0;color:#71717a;width:72px">单号</td><td>${input.ticketNo}</td></tr>
+         <tr><td style="padding:4px 0;color:#71717a">标题</td><td>${input.subject}</td></tr>
+         <tr><td style="padding:4px 0;color:#71717a">类别</td><td>${input.categoryName}</td></tr>
+         <tr><td style="padding:4px 0;color:#71717a">提交人</td><td>${input.fromUser}</td></tr>
+       </table>
+       <p style="margin:16px 0 8px;font-size:14px;line-height:1.6;white-space:pre-wrap;color:#3f3f46">${preview}</p>
+       <p style="margin:16px 0 0;font-size:14px;line-height:1.6"><a href="${input.url}" style="color:#16a34a">前往工单列表处理</a></p>`
+    ),
+    text: `新工单 ${input.ticketNo}：${input.subject}\n类别：${input.categoryName}\n提交人：${input.fromUser}\n\n${preview}\n\n处理：${input.url}`
+  }
+}
+
 /** 管理端「发送测试邮件」：必须已配置 provider，否则 422 */
 export async function sendTestMail(to: string) {
   const provider = await resolveMailProvider()

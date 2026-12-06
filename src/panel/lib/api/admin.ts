@@ -2,7 +2,20 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch, queryKeys, type ListResponse } from './client'
-import type { McpTokenCreatedDto, McpTokenDto } from './types'
+export type {
+  AdminTicketCategoryDto,
+  AdminTicketDetailDto,
+  AdminTicketSummaryDto,
+  TicketAssigneeDto
+} from './types'
+import type {
+  AdminTicketCategoryDto,
+  AdminTicketDetailDto,
+  AdminTicketSummaryDto,
+  McpTokenCreatedDto,
+  McpTokenDto,
+  TicketAssigneeDto
+} from './types'
 
 /* ------------------------------------------------------------------ 类型 */
 
@@ -90,6 +103,7 @@ export interface MailSettingsDto {
 export interface SettingsDto {
   site: { name: string; logo: string; announcement: string; icp: string }
   register: { open: boolean; emailVerify: boolean; giftTrafficGb: number; inviteRequired: boolean }
+  ticket: { emailNotify: boolean; defaultAssigneeId: string | null }
   payment: { epayEnabled: boolean; stripeEnabled: boolean }
   mail: MailSettingsDto
 }
@@ -323,8 +337,97 @@ export function useDeleteCoupon() {
   })
 }
 
-/* ------------------------------------------------------------------ 日志 */
+/* ---------------------------------------------------------------- 工单 */
 
+export function useAdminTickets(filters: {
+  q?: string
+  status?: string
+  categoryId?: string
+  assignee?: string
+  page?: number
+}) {
+  return useQuery({
+    queryKey: ['admin-tickets', filters],
+    queryFn: () =>
+      apiFetch<ListResponse<AdminTicketSummaryDto>>(
+        `/api/v1/admin/tickets${buildQuery({
+          q: filters.q,
+          status: filters.status === 'all' ? undefined : filters.status,
+          categoryId: filters.categoryId,
+          assigneeId: filters.assignee === 'all' ? undefined : filters.assignee,
+          page: filters.page
+        })}`
+      )
+  })
+}
+
+export function useAdminTicket(id: string | null) {
+  return useQuery({
+    queryKey: ['admin-ticket', id],
+    enabled: Boolean(id),
+    queryFn: () => apiFetch<AdminTicketDetailDto>(`/api/v1/admin/tickets/${id}`)
+  })
+}
+
+export function useReplyTicket(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: { content: string; internal?: boolean }) =>
+      apiFetch<AdminTicketDetailDto>(`/api/v1/admin/tickets/${id}/messages`, {
+        method: 'POST',
+        body
+      }),
+    onSuccess: (data) => {
+      qc.setQueryData(['admin-ticket', id], data)
+      qc.invalidateQueries({ queryKey: ['admin-tickets'] })
+      qc.invalidateQueries({ queryKey: ['logs'] })
+    }
+  })
+}
+
+export function useUpdateTicket(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: { status?: AdminTicketSummaryDto['status']; assigneeId?: string | null; categoryId?: string | null }) =>
+      apiFetch<AdminTicketDetailDto>(`/api/v1/admin/tickets/${id}`, { method: 'PATCH', body }),
+    onSuccess: (data) => {
+      qc.setQueryData(['admin-ticket', id], data)
+      qc.invalidateQueries({ queryKey: ['admin-tickets'] })
+      qc.invalidateQueries({ queryKey: ['logs'] })
+    }
+  })
+}
+
+export function useTicketCategoriesAdmin() {
+  return useQuery({
+    queryKey: ['admin-ticket-categories'],
+    queryFn: () => apiFetch<AdminTicketCategoryDto[]>('/api/v1/admin/ticket-categories')
+  })
+}
+
+export function useUpdateTicketCategory() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, assigneeId }: { id: string; assigneeId: string | null }) =>
+      apiFetch<AdminTicketCategoryDto[]>(`/api/v1/admin/ticket-categories/${id}`, {
+        method: 'PATCH',
+        body: { assigneeId }
+      }),
+    onSuccess: (data) => {
+      qc.setQueryData(['admin-ticket-categories'], data)
+      qc.invalidateQueries({ queryKey: ['logs'] })
+    }
+  })
+}
+
+export function useTicketAssignees() {
+  return useQuery({
+    queryKey: ['admin-ticket-assignees'],
+    queryFn: () => apiFetch<TicketAssigneeDto[]>('/api/v1/admin/ticket-assignees')
+  })
+}
+
+/* ------------------------------------------------------------------ 日志 */
 export function useAdminLogs(
   category: LogCategory,
   filters: { q?: string; level?: string; range?: string; page?: number }

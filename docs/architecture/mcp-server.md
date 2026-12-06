@@ -52,7 +52,7 @@ app/api/v1/admin/mcp/{route.ts,tokens/route.ts,tokens/[id]/route.ts}
 - `lib/mcp/**` 不得 `import '@/lib/db'`，也不得出现 `db.*` —— 只能调 `lib/services/*`。
 - 单个 `lib/mcp/tools/*.ts` 超过 140 行给出警告，按域拆分。
 
-## 4. 工具清单（41 个）
+## 4. 工具清单（46 个）
 
 | 域 | 工具 | 权限点 |
 |---|---|---|
@@ -63,6 +63,7 @@ app/api/v1/admin/mcp/{route.ts,tokens/route.ts,tokens/[id]/route.ts}
 | 节点 | `node_list` `node_get` `node_create` `node_update` `node_delete` `node_sync` `node_command` | `admin:node:read` / `:write` / `:delete` |
 | 节点组/证书 | `node_group_list` `node_group_create` `node_group_update` `certificate_list` `certificate_create` `certificate_delete` | `admin:node:read` / `:write` |
 | 用户 | `user_list` `user_get` `user_update` `user_balance` | `admin:user:read` / `:write` / `:balance` |
+| 工单 | `ticket_list` `ticket_get` `ticket_categories` `ticket_reply` `ticket_update` | `admin:ticket:read` / `admin:ticket:write` |
 | 概览 | `settings_get` `log_list` `stats_overview` `stats_traffic` `stats_revenue` `stats_nodes` | `admin:settings:read` / `admin:log:read` / `admin:dashboard:read` |
 
 约定：
@@ -70,7 +71,8 @@ app/api/v1/admin/mcp/{route.ts,tokens/route.ts,tokens/[id]/route.ts}
 - 工具入参直接复用 `lib/api/{schemas,commerce-schemas,node-schemas,admin-ops}.ts` 的 zod schema，不另写一套校验。
 - 返回统一为 `{ok:true,data}` / `{ok:false,error:{code,message,data}}` 的 JSON 文本块，`isError` 与之一致，Agent 可直接读错误码。
 - `node_get` 会剥离 `registrationToken`；`node_create` 的一次性注册令牌保留（Agent 拿不到就等于新增失败）。
-- `user_update` / `user_balance` 的审计由 `lib/services/admin-users.ts` 内部写，工具层不重复写。
+- `user_update` / `user_balance` / `ticket_reply` / `ticket_update` 的审计由各自 service 内部写，工具层不重复写。
+- 工单的自动分派在 `createTicket` 里完成（类别处理人 → 全局默认处理人），MCP 侧只负责读取与回复。
 - 破坏性工具必须 `confirm: true`，否则 422 `MCP_CONFIRM_REQUIRED`，审计级别 `warn`。
 - 同一 Token 每分钟最多 120 次调用（进程内滑动窗口，`lib/mcp/rate-limit.ts`），超限 429 `MCP_RATE_LIMITED` 并带 `retryAfter` 秒数。
 

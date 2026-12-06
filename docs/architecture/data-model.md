@@ -162,7 +162,50 @@ id pk, order_id, gateway varchar(32), amount numeric, status enum(pending, succe
 
 ---
 
-## 3. 订阅与配额
+## 3. 工单
+
+### ticket_categories
+
+| 列 | 类型 | 说明 |
+|---|---|---|
+| id | uuid pk | |
+| key | text unique | 稳定标识（account / billing / subscription / node / other） |
+| name | text | 展示名 |
+| description | text null | 提交时给用户的提示 |
+| assignee_id | uuid → users null | 该类别新工单的自动分派处理人 |
+| is_fallback | bool | 兜底类别（「我也不确定是什么问题」），全表只允许一个 |
+| sort | int | 排序 |
+| created_at | timestamptz | |
+
+约束：`key` unique、部分唯一索引 `UNIQUE(is_fallback) WHERE is_fallback = true`。
+
+### tickets
+
+| 列 | 类型 | 说明 |
+|---|---|---|
+| id | uuid pk | |
+| ticket_no | text unique | 对外单号，`TK` + 6 位自增（`system_counters.ticket_no`） |
+| user_id | uuid → users | 提交人 |
+| category_id | uuid → ticket_categories null | 问题类别 |
+| subject | text | 标题 |
+| status | enum(open, pending, resolved, closed) | 待处理 / 待用户回复 / 已解决 / 已关闭 |
+| assignee_id | uuid → users null | 处理人（创建时按类别自动分派，可手动改） |
+| last_message_at | timestamptz | 列表排序依据 |
+| closed_at | timestamptz null | |
+| created_at / updated_at | timestamptz | |
+
+索引：`ticket_no` unique、`user_id`、`status`、`assignee_id`、`last_message_at desc`
+
+### ticket_messages
+
+id pk, ticket_id → tickets（cascade）, author_type enum(user, admin, system), author_id → users（set null）, author_name, content, internal bool（内部备注，用户端不返回）, created_at
+
+> 自动分派：`category.assignee_id → settings.ticket.defaultAssigneeId → 未分派`。
+> 用户回复把工单转回 `open`；管理员回复（非内部备注）转为 `pending`。
+
+---
+
+## 4. 订阅与配额
 
 ### subscriptions
 
@@ -203,7 +246,7 @@ denied    = expired OR overused OR status != 'active'
 
 ---
 
-## 4. 节点
+## 5. 节点
 
 ### node_groups
 
@@ -273,7 +316,7 @@ id pk, node_id, type varchar(64), level enum(info, warn, error), message text, p
 
 ---
 
-## 5. 流量
+## 6. 流量
 
 ### traffic_logs（明细，按天分区）
 
@@ -289,7 +332,7 @@ user_id, date, upload, download, total, node_count int —— 复合主键 `(use
 
 ---
 
-## 6. 插件
+## 7. 插件
 
 ### plugins
 
@@ -356,7 +399,7 @@ id pk, name, type enum(url, git, marketplace), url text, enabled bool, last_sync
 
 ---
 
-## 7. 系统
+## 8. 系统
 
 | 表 | 列 |
 |---|---|
@@ -383,7 +426,7 @@ id pk, name, type enum(url, git, marketplace), url text, enabled bool, last_sync
 > 支付渠道的密钥字段由 `lib/plugin-host/secret.ts` 用 `MASTER_KEY` 派生密钥做 AES-256-GCM，
 > 落库形如 `v1$<sha256>$<iv>$<tag>$<ciphertext>`；接口回显一律 `••••`。
 
-## 8. ER 概览
+## 9. ER 概览
 
 ```
 users ─┬─ orders ─── plans ─── plan_node_groups ─── node_groups ─── nodes
@@ -393,6 +436,8 @@ users ─┬─ orders ─── plans ─── plan_node_groups ─── node
        │                                                                  ├─ agent_events
        ├─ personal_access_tokens                                          └─ node_certificates
        ├─ sessions
+       ├─ tickets ─── ticket_messages
+       │      └─ ticket_categories ─── (assignee → users)
        ├─ traffic_daily ─── traffic_logs(分区)
        └─ traffic_daily_node
 
@@ -403,7 +448,7 @@ roles / coupons / payment_records / settings / announcements / audit_logs /
 login_logs / task_runs / system_counters
 ```
 
-## 9. 迁移策略
+## 10. 迁移策略
 
 - 工具：Drizzle Kit（`drizzle-kit generate` 生成 SQL，人工 review 后 `migrate`）
 - 迁移文件进版本库，**只增不改**（已发布的迁移文件禁止修改）

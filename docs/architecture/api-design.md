@@ -55,6 +55,7 @@
 | `MCP_*` | MCP 运营端点 | `MCP_DISABLED` `MCP_AUTH_REQUIRED` `MCP_TOKEN_INVALID` `MCP_CONFIRM_REQUIRED` `MCP_RATE_LIMITED` |
 | `USER_*` | 用户 | `USER_NOT_FOUND` `USER_DISABLED` `USER_EMAIL_TAKEN` `USER_USERNAME_TAKEN` |
 | `INVITE_*` | 邀请码 | `INVITE_CODE_REQUIRED` `INVITE_CODE_INVALID` |
+| `TICKET_*` | 工单 | `TICKET_NOT_FOUND` `TICKET_CLOSED` `TICKET_CATEGORY_NOT_FOUND` `TICKET_ASSIGNEE_NOT_FOUND` |
 | `PLAN_*` | 商品 | `PLAN_OUT_OF_STOCK` `PLAN_INACTIVE` |
 | `ORDER_*` | 订单 | `ORDER_NOT_FOUND` `ORDER_ALREADY_PAID` `ORDER_EXPIRED` |
 | `PAY_*` | 支付 | `PAY_SIGN_INVALID` `PAY_GATEWAY_UNAVAILABLE` `PAY_AMOUNT_MISMATCH` |
@@ -228,6 +229,12 @@ METHOD \n PATH \n TIMESTAMP \n NONCE \n SHA256(body)
 | DELETE | `/api/v1/user/tokens/{id}` | 吊销 Token（幂等；非本人 404 `TOKEN_NOT_FOUND`） |
 | GET | `/api/v1/user/invite` | 我的邀请码 / 已邀请人数 / 邀请来源（邀请人邮箱打码） |
 | GET | `/api/v1/user/invite/users` | 我邀请的人（邮箱打码，最多 100 条） |
+| GET | `/api/v1/user/tickets` | 我的工单（按状态筛选，分页） |
+| POST | `/api/v1/user/tickets` | 提交工单（`categoryId` / `subject` / `content`；按类别自动分派处理人并邮件提醒） |
+| GET | `/api/v1/user/tickets/{id}` | 工单详情（不返回内部备注；非本人 404 `TICKET_NOT_FOUND`） |
+| POST | `/api/v1/user/tickets/{id}/messages` | 用户补充/回复（工单转回待处理；已关闭 422 `TICKET_CLOSED`） |
+| POST | `/api/v1/user/tickets/{id}/close` | 关闭自己的工单 |
+| GET | `/api/v1/user/ticket-categories` | 可选的问题类别（含兜底类别） |
 | GET | `/api/v1/user/notifications` | 站内信 |
 
 ---
@@ -263,6 +270,13 @@ METHOD \n PATH \n TIMESTAMP \n NONCE \n SHA256(body)
 | POST | `/admin/users/{id}/subscription` | `admin:user:write`（手工开通） |
 | POST | `/admin/users/{id}/kick` | `admin:user:write` |
 | GET | `/admin/users/{id}/sessions` | `admin:user:read` |
+| GET | `/admin/tickets` | `admin:ticket:read`（按状态 / 类别 / 处理人筛选，`assigneeId=unassigned` 看未分派） |
+| GET | `/admin/tickets/{id}` | `admin:ticket:read`（完整对话，含内部备注） |
+| PATCH | `/admin/tickets/{id}` | `admin:ticket:write`（改状态 / 处理人 / 类别） |
+| POST | `/admin/tickets/{id}/messages` | `admin:ticket:write`（回复；`internal=true` 只写内部备注） |
+| GET | `/admin/ticket-categories` | `admin:ticket:read`（类别 + 默认处理人） |
+| PATCH | `/admin/ticket-categories/{id}` | `admin:ticket:write`（设置该类别处理人） |
+| GET | `/admin/ticket-assignees` | `admin:ticket:read`（可指派的管理员账号） |
 | DELETE | `/admin/users/{id}/sessions/{sid}` | `admin:user:write` |
 | GET | `/admin/plugins` | `admin:plugin:read` |
 | POST | `/admin/plugins/preview` | `admin:plugin:write`（解析 git URL，返回 manifest 与权限，不落库） |

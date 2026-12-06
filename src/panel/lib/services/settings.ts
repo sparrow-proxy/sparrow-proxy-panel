@@ -27,17 +27,22 @@ import type { LegacyPaymentPatch, LegacyPaymentView } from '@/lib/payments'
 
 export type SettingsPatch = Partial<z.infer<typeof settingsSchema>>
 
-const KEYS = ['site', 'register', 'payment', 'mail'] as const
+const KEYS = ['site', 'register', 'payment', 'mail', 'ticket'] as const
 type SettingsKey = (typeof KEYS)[number]
 
 const DEFAULTS = {
   site: { name: 'Sparrow Panel', logo: '', announcement: '', icp: '' },
-  register: { open: true, emailVerify: false, giftTrafficGb: 0, inviteRequired: false }
+  register: { open: true, emailVerify: false, giftTrafficGb: 0, inviteRequired: false },
+  /**
+   * 工单：新工单是否发邮件提醒处理人；没有单独配置处理人的类别 / 未分派时落到这个人
+   */
+  ticket: { emailNotify: true, defaultAssigneeId: null as string | null }
 } as const
 
 type SectionValues = {
   site: { name: string; logo: string; announcement: string; icp: string }
   register: { open: boolean; emailVerify: boolean; giftTrafficGb: number; inviteRequired: boolean }
+  ticket: { emailNotify: boolean; defaultAssigneeId: string | null }
   payment: LegacyPaymentView
   mail: MailConfig
 }
@@ -50,6 +55,7 @@ type StoredSections = { [K in SettingsKey]: SectionValues[K] }
 export interface SettingsView {
   site: SectionValues['site']
   register: SectionValues['register']
+  ticket: SectionValues['ticket']
   payment: PaymentView
   mail: MailSettingsView
 }
@@ -70,6 +76,10 @@ async function readSections(): Promise<StoredSections> {
       ...DEFAULTS.register,
       ...(parseJson<Partial<SectionValues['register']>>(stored.get('register')) ?? {})
     },
+    ticket: {
+      ...DEFAULTS.ticket,
+      ...(parseJson<Partial<SectionValues['ticket']>>(stored.get('ticket')) ?? {})
+    },
     // 旧结构 { epayEnabled, stripeEnabled } 的视图：现在等于 plugins.status
     payment: await getLegacyPaymentView(),
     // 旧扁平结构（host/port/username/password）在 normalize 里映射到 smtp
@@ -81,6 +91,7 @@ function toSettingsView(sections: StoredSections): SettingsView {
   return {
     site: sections.site,
     register: sections.register,
+    ticket: sections.ticket,
     payment: sections.payment,
     mail: toMailSettingsView(sections.mail)
   }
@@ -96,6 +107,15 @@ export async function getRegisterConfig(): Promise<SectionValues['register']> {
   return {
     ...DEFAULTS.register,
     ...(parseJson<Partial<SectionValues['register']>>(rows[0]?.value) ?? {})
+  }
+}
+
+/** 工单策略的轻量读取（建单 / 分派时用） */
+export async function getTicketConfig(): Promise<SectionValues['ticket']> {
+  const rows = await db.select().from(settings).where(eq(settings.key, 'ticket')).limit(1)
+  return {
+    ...DEFAULTS.ticket,
+    ...(parseJson<Partial<SectionValues['ticket']>>(rows[0]?.value) ?? {})
   }
 }
 
@@ -116,6 +136,7 @@ export async function updateSettings(
   const next: StoredSections = {
     site: { ...current.site, ...(patch.site ?? {}) },
     register: { ...current.register, ...(patch.register ?? {}) },
+    ticket: { ...current.ticket, ...(patch.ticket ?? {}) },
     payment: current.payment,
     // 密钥为空 / 脱敏占位符时保留原值
     mail: mergeMailConfig(current.mail, patch.mail as StoredMailConfig | undefined)

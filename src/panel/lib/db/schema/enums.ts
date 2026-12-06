@@ -48,3 +48,8 @@ export const pluginHealthEnum = pgEnum('plugin_health', ['healthy', 'unhealthy',
 export const jobStatusEnum = pgEnum('job_status', ['ok', 'failed', 'timeout', 'skipped', 'running'])
 export const logLevelEnum = pgEnum('log_level', ['info', 'warn', 'error'])
 export const actorTypeEnum = pgEnum('actor_type', ['user', 'agent', 'plugin', 'system'])
+
+/** 工单状态：open=待处理 pending=待用户回复 resolved=已解决 closed=已关闭 */
+export const ticketStatusEnum = pgEnum('ticket_status', ['open', 'pending', 'resolved', 'closed'])
+/** 工单消息作者：用户 / 管理员 / 系统 */
+export const ticketAuthorTypeEnum = pgEnum('ticket_author_type', ['user', 'admin', 'system'])

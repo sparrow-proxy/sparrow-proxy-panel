@@ -10,6 +10,10 @@ import {
   roles,
   settings,
   subscriptions,
+  systemCounters,
+  ticketCategories,
+  ticketMessages,
+  tickets,
   users
 } from '../lib/db/schema'
 import { PERMISSIONS } from '@sparrow/contracts'
@@ -34,6 +38,7 @@ async function main() {
       traffic_daily, traffic_daily_node, traffic_logs,
       node_heartbeats, agent_commands, agent_events, nodes, node_certificates, node_groups,
       plan_node_groups, plans, sessions, login_logs, audit_logs, personal_access_tokens,
+      ticket_messages, tickets, ticket_categories,
       announcements, settings, roles, users, system_counters
     restart identity cascade
   `)
@@ -327,6 +332,82 @@ async function main() {
     }
   ])
 
+  console.log('→ 工单')
+  const categoryRows = await db
+    .insert(ticketCategories)
+    .values([
+      {
+        key: 'account',
+        name: '账号与登录',
+        description: '登录失败、改密、邮箱验证、账号状态',
+        sort: 10
+      },
+      {
+        key: 'billing',
+        name: '套餐与订单',
+        description: '购买、支付、退款、续费、优惠券',
+        sort: 20
+      },
+      {
+        key: 'subscription',
+        name: '订阅与客户端',
+        description: '订阅链接、导入失败、客户端不兼容',
+        sort: 30
+      },
+      {
+        key: 'node',
+        name: '节点与线路',
+        description: '节点连不上、速度慢、线路变更、延迟高',
+        sort: 40,
+        assigneeId: admin.id
+      },
+      {
+        key: 'other',
+        name: '我也不确定是什么问题',
+        description: '不确定属于哪一类时选这里，我们会分派给对应处理人',
+        isFallback: true,
+        sort: 999,
+        assigneeId: admin.id
+      }
+    ])
+    .returning()
+
+  const nodeCategory = categoryRows.find((item) => item.key === 'node')!
+
+  const [demoTicket] = await db
+    .insert(tickets)
+    .values({
+      ticketNo: 'TK000001',
+      userId: demo.id,
+      categoryId: nodeCategory.id,
+      subject: 'Clash 导入订阅后节点全部超时',
+      status: 'pending',
+      assigneeId: admin.id,
+      lastMessageAt: daysFromNow(-0.1)
+    })
+    .returning()
+
+  await db.insert(ticketMessages).values([
+    {
+      ticketId: demoTicket.id,
+      authorType: 'user',
+      authorId: demo.id,
+      authorName: demo.username,
+      content: '晚上九点后香港节点全部超时，换日本节点也连不上，Clash Verge 1.7.7。',
+      createdAt: daysFromNow(-0.2)
+    },
+    {
+      ticketId: demoTicket.id,
+      authorType: 'admin',
+      authorId: admin.id,
+      authorName: admin.username,
+      content: '已收到，正在排查东京 IIJ 线路，稍后同步结果。',
+      createdAt: daysFromNow(-0.1)
+    }
+  ])
+
+  await db.insert(systemCounters).values({ key: 'ticket_no', value: 1 })
+
   console.log('→ 公告与设置')
   await db.insert(announcements).values([
     {
@@ -367,6 +448,10 @@ async function main() {
         giftTrafficGb: 10,
         inviteRequired: false
       })
+    },
+    {
+      key: 'ticket',
+      value: JSON.stringify({ emailNotify: false, defaultAssigneeId: admin.id })
     },
     { key: 'payment', value: JSON.stringify({ epayEnabled: true, stripeEnabled: false }) },
     { key: 'mail', value: JSON.stringify({ host: '', port: 465, username: '', password: '' }) }

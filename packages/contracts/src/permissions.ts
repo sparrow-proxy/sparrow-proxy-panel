@@ -24,6 +24,8 @@ export const PERMISSIONS = [
   'admin:log:read',
   'admin:coupon:read',
   'admin:coupon:write',
+  'admin:ticket:read',
+  'admin:ticket:write',
   'admin:settings:read',
   'admin:settings:write',
   'admin:role:read'

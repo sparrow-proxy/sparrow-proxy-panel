@@ -4,6 +4,7 @@ import {
   FolderTree,
   Gauge,
   LayoutDashboard,
+  LifeBuoy,
   List,
   Package,
   Palette,
@@ -36,6 +37,7 @@ export const userNav: NavItem[] = [
   { label: { zh: '订单', en: 'Orders' }, icon: Receipt, href: '/dashboard/orders' },
   { label: { zh: '订阅', en: 'Subscriptions' }, icon: Rss, href: '/dashboard/subscriptions' },
   { label: { zh: '流量', en: 'Traffic' }, icon: Activity, href: '/dashboard/traffic' },
+  { label: { zh: '工单', en: 'Tickets' }, icon: LifeBuoy, href: '/dashboard/tickets' },
   { label: { zh: '设置', en: 'Settings' }, icon: Settings, href: '/dashboard/settings' }
 ]
 
@@ -91,6 +93,12 @@ export const adminNav: NavItem[] = [
     icon: Ticket,
     href: '/admin/coupons',
     permission: 'admin:coupon:read'
+  },
+  {
+    label: { zh: '工单', en: 'Tickets' },
+    icon: LifeBuoy,
+    href: '/admin/tickets',
+    permission: 'admin:ticket:read'
   },
   {
     label: { zh: '日志', en: 'Logs' },

@@ -119,8 +119,9 @@
 - [ ] 索引源：官方 JSON 索引（只发现，不自动升级）
 - [ ] 节点流量排行、按节点仪表盘
 - [ ] 优惠券前端入口与核销
-- [x] MCP 运营端点（`/api/v1/mcp`，41 个工具，`spm_` 凭据，设置页启用 + Token 管理 + OpenCode 配置一键复制）
+- [x] MCP 运营端点（`/api/v1/mcp`，46 个工具，`spm_` 凭据，设置页启用 + Token 管理 + OpenCode 配置一键复制）
 - [x] MCP 工具限流（进程内按 Token 120 次/分钟，`lib/mcp/rate-limit.ts`）
+- [x] 工单系统：分类 + 按类别自动分派处理人 + 邮件提醒开关 + 管理员菜单 + MCP（ticket_list / ticket_get / ticket_reply / ticket_update）
 - [ ] 2FA（TOTP）与恢复码
 - [ ] CI/CD（GitHub Actions：构建镜像推 ghcr.io、契约漂移、迁移漂移）
 
@@ -142,7 +143,6 @@
 
 - [ ] 多租户 / 多站点
 - [ ] 分销返佣体系
-- [ ] 工单系统
 - [ ] 多币种
 - [ ] 数据导出与合规工具
 - [ ] 插件间依赖与插件 UI 扩展

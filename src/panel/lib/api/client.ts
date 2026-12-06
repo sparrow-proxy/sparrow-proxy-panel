@@ -75,6 +75,7 @@ export const queryKeys = {
   tokens: ['user', 'tokens'] as const,
   invite: ['user', 'invite'] as const,
   invitedUsers: ['user', 'invite', 'users'] as const,
+  tickets: (filters?: Record<string, unknown>) => ['tickets', filters ?? {}] as const,
   plans: (scope: 'public' | 'user' | 'admin') => ['plans', scope] as const,
   plan: (id: string) => ['plan', id] as const,
   orders: (filters?: Record<string, unknown>) => ['orders', filters ?? {}] as const,

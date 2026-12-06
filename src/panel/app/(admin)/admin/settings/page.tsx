@@ -20,6 +20,7 @@ import {
 } from '@/components/admin/mail-settings-form'
 import { PaymentGateways } from '@/components/admin/payment-gateways'
 import { McpSettingsPanel } from '@/components/admin/mcp-settings'
+import { TicketSettings } from '@/components/admin/ticket-settings'
 import {
   useAdminSettings,
   useSaveSettings,
@@ -28,7 +29,7 @@ import {
 } from '@/lib/api/admin'
 import { allPermissionPoints, roleMatrix } from '@/lib/mock/admin-ops'
 
-type Section = 'site' | 'register' | 'mail'
+type Section = 'site' | 'register' | 'ticket' | 'mail'
 type SaveMutation = ReturnType<typeof useSaveSettings>
 
 export default function AdminSettingsPage() {
@@ -38,7 +39,7 @@ export default function AdminSettingsPage() {
   if (isLoading) {
     return (
       <>
-        <PageHeader title="系统设置" description="站点信息、注册策略、支付渠道、邮件与角色权限" />
+        <PageHeader title="系统设置" description="站点信息、注册策略、工单分派、支付渠道、邮件与角色权限" />
         <Skeleton className="h-96 w-full" />
       </>
     )
@@ -47,7 +48,7 @@ export default function AdminSettingsPage() {
   if (isError || !data) {
     return (
       <>
-        <PageHeader title="系统设置" description="站点信息、注册策略、支付渠道、邮件与角色权限" />
+        <PageHeader title="系统设置" description="站点信息、注册策略、工单分派、支付渠道、邮件与角色权限" />
         <p className="text-sm text-destructive">
           加载失败：{isError ? (error as Error).message : '设置数据为空'}
         </p>
@@ -61,6 +62,7 @@ export default function AdminSettingsPage() {
 function SettingsForm({ initial, save }: { initial: SettingsDto; save: SaveMutation }) {
   const [site, setSite] = useState<SettingsDto['site']>(initial.site)
   const [registration, setRegistration] = useState<SettingsDto['register']>(initial.register)
+  const [ticket, setTicket] = useState<SettingsDto['ticket']>(initial.ticket)
   const [mail, setMail] = useState<MailSettingsDto>(() => normalizeMailSettings(initial.mail))
 
   function persist(label: string, body: Partial<SettingsDto>) {
@@ -73,6 +75,7 @@ function SettingsForm({ initial, save }: { initial: SettingsDto; save: SaveMutat
   function saveSection(section: Section, label: string) {
     if (section === 'site') persist(label, { site })
     if (section === 'register') persist(label, { register: registration })
+    if (section === 'ticket') persist(label, { ticket })
     if (section === 'mail') persist(label, { mail: serializeMailSettings(mail) })
   }
 
@@ -80,6 +83,7 @@ function SettingsForm({ initial, save }: { initial: SettingsDto; save: SaveMutat
     persist('系统设置', {
       site,
       register: registration,
+      ticket,
       mail: serializeMailSettings(mail)
     })
   }
@@ -88,7 +92,7 @@ function SettingsForm({ initial, save }: { initial: SettingsDto; save: SaveMutat
     <>
       <PageHeader
         title="系统设置"
-        description="站点信息、注册策略、支付渠道、邮件与角色权限"
+        description="站点信息、注册策略、工单分派、支付渠道、邮件与角色权限"
         actions={
           <Button variant="outline" onClick={saveAll} disabled={save.isPending}>
             <Save data-icon="inline-start" />
@@ -101,6 +105,7 @@ function SettingsForm({ initial, save }: { initial: SettingsDto; save: SaveMutat
         <TabsList>
           <TabsTrigger value="site">站点</TabsTrigger>
           <TabsTrigger value="registration">注册</TabsTrigger>
+          <TabsTrigger value="ticket">工单</TabsTrigger>
           <TabsTrigger value="payment">支付</TabsTrigger>
           <TabsTrigger value="email">邮件</TabsTrigger>
           <TabsTrigger value="mcp">MCP</TabsTrigger>
@@ -222,6 +227,18 @@ function SettingsForm({ initial, save }: { initial: SettingsDto; save: SaveMutat
 
         <TabsContent value="payment" className="pt-4">
           <PaymentGateways />
+        </TabsContent>
+
+        <TabsContent value="ticket" className="pt-4">
+          <div className="flex flex-col gap-5">
+            <TicketSettings value={ticket} onChange={setTicket} />
+            <div>
+              <Button onClick={() => saveSection('ticket', '工单设置')} disabled={save.isPending}>
+                <Save data-icon="inline-start" />
+                保存工单设置
+              </Button>
+            </div>
+          </div>
         </TabsContent>
 
         <TabsContent value="email" className="pt-4">

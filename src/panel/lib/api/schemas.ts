@@ -159,6 +159,14 @@ export const settingsSchema = z.object({
       inviteRequired: z.boolean().default(false)
     })
     .partial(),
+  ticket: z
+    .object({
+      /** 新工单是否给处理人发邮件提醒 */
+      emailNotify: z.boolean().default(true),
+      /** 没有按类别配置处理人时，新工单默认分给谁 */
+      defaultAssigneeId: z.string().uuid().nullable().default(null)
+    })
+    .partial(),
   payment: z
     .object({
       // 旧设置页两个开关（仍然写回 gateways.<key>.enabled）
@@ -231,3 +239,19 @@ export const setupSchema = z
     message: '两次输入的密码不一致',
     path: ['confirmPassword']
   })
+
+/* ---------------------------------- 工单 ---------------------------------- */
+
+/** 用户提交工单：类别 + 标题 + 首条内容 */
+export const ticketCreateSchema = z.object({
+  categoryId: z.string().uuid('请选择问题类别'),
+  subject: z.string().trim().min(2, '标题至少 2 个字').max(120, '标题最多 120 个字'),
+  content: z.string().trim().min(5, '请描述遇到的问题（至少 5 个字）').max(5000, '内容最多 5000 个字')
+})
+
+/** 工单里回一条消息 */
+export const ticketReplySchema = z.object({
+  content: z.string().trim().min(1, '请输入内容').max(5000, '内容最多 5000 个字'),
+  /** 仅管理员可用：内部备注，用户端不可见 */
+  internal: z.boolean().optional()
+})

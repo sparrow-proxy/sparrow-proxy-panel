@@ -74,6 +74,19 @@ export const balanceAdjustSchema = z.object({
   reason: z.string().trim().min(1, '请填写调整原因').max(200)
 })
 
+/* ---------------------------------- 工单 ---------------------------------- */
+
+export const ticketUpdateSchema = z.object({
+  status: z.enum(['open', 'pending', 'resolved', 'closed']).optional(),
+  /** null = 取消分派 */
+  assigneeId: z.string().uuid().nullable().optional(),
+  categoryId: z.string().uuid().nullable().optional()
+})
+
+export const ticketCategoryUpdateSchema = z.object({
+  assigneeId: z.string().uuid().nullable()
+})
+
 /** 金额校验：允许正负，最多两位小数，且不为 0 */
 export function parseAmount(raw: string | number) {
   const text = typeof raw === 'number' ? raw.toFixed(2) : raw.trim()

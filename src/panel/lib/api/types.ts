@@ -56,6 +56,67 @@ export interface TrafficPoint {
 
 /* ------------------------------ 个人设置 ------------------------------ */
 
+/* --------------------------------- 工单 ---------------------------------- */
+
+export type TicketStatus = 'open' | 'pending' | 'resolved' | 'closed'
+
+/** 用户提交时可选的类别；isFallback 即「我也不确定是什么问题」 */
+export interface TicketCategoryDto {
+  id: string
+  key: string
+  name: string
+  description: string | null
+  isFallback: boolean
+}
+
+export interface TicketMessageDto {
+  id: string
+  authorType: 'user' | 'admin' | 'system'
+  authorName: string | null
+  content: string
+  /** 内部备注：用户端不会拿到 */
+  internal: boolean
+  createdAt: string
+}
+
+export interface TicketSummaryDto {
+  id: string
+  ticketNo: string
+  subject: string
+  status: TicketStatus
+  categoryId: string | null
+  categoryName: string | null
+  assigneeId: string | null
+  assigneeName: string | null
+  lastMessageAt: string
+  createdAt: string
+}
+
+export interface TicketDetailDto extends TicketSummaryDto {
+  messages: TicketMessageDto[]
+}
+
+/* ------------------------------- 管理端工单 ------------------------------- */
+
+export interface AdminTicketSummaryDto extends TicketSummaryDto {
+  user: { id: string; username: string; email: string }
+}
+
+export interface AdminTicketDetailDto extends AdminTicketSummaryDto {
+  messages: TicketMessageDto[]
+}
+
+export interface AdminTicketCategoryDto extends TicketCategoryDto {
+  assigneeId: string | null
+  assigneeName: string | null
+}
+
+export interface TicketAssigneeDto {
+  id: string
+  username: string
+  email: string
+}
+
 /** 当前账号资料；不含 password_hash / twofa_secret */
 export interface ProfileDto {
   id: string
@@ -146,6 +207,8 @@ export const MCP_SCOPES = [
   'admin:user:read',
   'admin:user:write',
   'admin:user:balance',
+  'admin:ticket:read',
+  'admin:ticket:write',
   'admin:log:read',
   'admin:settings:read'
 ] as const
