@@ -195,6 +195,9 @@ ACME_EMAIL=$EMAIL
 # panel 监听：PANEL_BIND 留空 = 所有接口（IPv4+IPv6 直连）；默认只绑回环给反代用
 PANEL_BIND=$BIND
 PANEL_PORT=${PORT:-3000}
+# 面板运行时数据（主题文件 / 备份导出）落在宿主机，容器重建不丢。
+# 留空 = deploy/data（与仓库同盘，方便一起备份）。改成绝对路径即可挪到数据盘。
+PANEL_DATA_DIR=
 EOF
   chmod 600 .env
   set -a; . ./.env; set +a
@@ -218,6 +221,27 @@ if [[ -n "${SITE_DOMAIN:-}" && "$SITE_DOMAIN" != ":80" && "$SITE_DOMAIN" != http
     log "同步站点地址为 $WANT_URL"
   fi
 fi
+
+# ---------- 1.5 面板数据目录 ----------
+# compose 把 ${PANEL_DATA_DIR:-./data} bind mount 到容器 /app/data（主题 + 备份导出）。
+# 目录必须先存在且对容器里的 nextjs(uid 1001) 可写，否则 docker 会自动建一个
+# root:root 的目录，主题安装与备份会直接 EACCES。
+#
+# 相对路径按 deploy/ 解析（compose 的相对路径基准是 compose.yaml 所在目录）。
+DATA_DIR="${PANEL_DATA_DIR:-./data}"
+[[ "$DATA_DIR" = /* ]] || DATA_DIR="$(pwd)/${DATA_DIR#./}"
+mkdir -p "$DATA_DIR"/{themes,tmp,backups}
+chmod 755 "$DATA_DIR"
+# uid 1001 = Dockerfile 里的 nextjs；没有 sudo 权限时降级为 777 并提示
+if chown -R 1001:1001 "$DATA_DIR" 2>/dev/null; then
+  :
+elif command -v sudo >/dev/null 2>&1 && sudo chown -R 1001:1001 "$DATA_DIR" 2>/dev/null; then
+  log "数据目录已授权给容器用户：$DATA_DIR"
+else
+  chmod -R 777 "$DATA_DIR"
+  warn "无法 chown $DATA_DIR 给 uid 1001，已临时放开为 777；建议手动执行：sudo chown -R 1001:1001 $DATA_DIR"
+fi
+log "面板数据目录：$DATA_DIR"
 
 # ---------- 2. compose ----------
 if [[ "$DO_BUILD" -eq 1 ]]; then

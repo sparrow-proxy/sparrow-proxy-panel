@@ -55,6 +55,15 @@ services:
       AGENT_RELEASE_REPO: ${AGENT_RELEASE_REPO:-}
       AGENT_RELEASE_TTL: ${AGENT_RELEASE_TTL:-}
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+    volumes:
+      # 面板的运行时数据目录，必须持久化：主题文件（data/themes）、安装临时目录
+      # （data/tmp）以及备份/导出（data/backups）都在这里。**没有这个挂载，容器重建
+      # （./update.sh）后主题会消失，但 settings.active_theme 还在库里 → 主题突然失效。**
+      #
+      # 用宿主 bind mount 而不是 named volume：备份文件要能被 scp/rsync 直接取走，
+      # 也方便和已有的 /var/backups/sparrow 一起纳入同一套宿主机备份策略。
+      # 目录由 up.sh 预先创建并 chown 给容器里的 nextjs(uid 1001)。
+      - ${PANEL_DATA_DIR:-./data}:/app/data
     depends_on:
       postgres:
         condition: service_healthy

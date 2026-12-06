@@ -20,6 +20,7 @@ import {
 } from '@/components/admin/mail-settings-form'
 import { PaymentGateways } from '@/components/admin/payment-gateways'
 import { McpSettingsPanel } from '@/components/admin/mcp-settings'
+import { SiteLogoField } from '@/components/admin/site-logo-field'
 import { TicketSettings } from '@/components/admin/ticket-settings'
 import {
   useAdminSettings,
@@ -64,6 +65,11 @@ function SettingsForm({ initial, save }: { initial: SettingsDto; save: SaveMutat
   const [registration, setRegistration] = useState<SettingsDto['register']>(initial.register)
   const [ticket, setTicket] = useState<SettingsDto['ticket']>(initial.ticket)
   const [mail, setMail] = useState<MailSettingsDto>(() => normalizeMailSettings(initial.mail))
+
+  // Logo 上传/清除走独立接口，会直接改 query 缓存里的 logoUrl。
+  // 父组件的 site state 是初始化时的快照，不跟着缓存走，所以预览要读缓存。
+  const { data: live } = useAdminSettings()
+  const logoUrl = live?.site.logoUrl ?? site.logoUrl
 
   function persist(label: string, body: Partial<SettingsDto>) {
     save.mutate(body, {
@@ -124,15 +130,18 @@ function SettingsForm({ initial, save }: { initial: SettingsDto; save: SaveMutat
                 />
                 <FieldDescription>展示在浏览器标题、邮件签名与订阅页页脚。</FieldDescription>
               </Field>
+              <SiteLogoField logoUrl={logoUrl} />
               <Field>
-                <FieldLabel htmlFor="site-logo">Logo 地址</FieldLabel>
+                <FieldLabel htmlFor="site-logo">Logo 外链地址</FieldLabel>
                 <Input
                   id="site-logo"
                   value={site.logo}
                   onChange={(event) => setSite({ ...site, logo: event.target.value })}
                   placeholder="https://cdn.example.com/logo.svg"
                 />
-                <FieldDescription>仅支持 https 外链，建议 SVG 或 2x PNG。</FieldDescription>
+                <FieldDescription>
+                  上传了图片时以外链为备选；未上传时用这里的外链（可填 SVG）。
+                </FieldDescription>
               </Field>
               <Field>
                 <FieldLabel htmlFor="site-announcement">公告</FieldLabel>

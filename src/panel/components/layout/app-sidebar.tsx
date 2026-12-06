@@ -25,7 +25,7 @@ import {
   SidebarRail,
   useSidebar
 } from '@/components/ui/sidebar'
-import { SparrowMark } from '@/components/brand/sparrow-mark'
+import { SiteLogo } from '@/components/brand/site-logo'
 import { NavUser } from '@/components/layout/nav-user'
 import { usePrefetchRoute } from '@/lib/api/prefetch'
 import type { SessionUser } from '@/lib/auth/types'
@@ -36,9 +36,11 @@ interface AppSidebarProps {
   permissions: string[]
   title: string
   user: SessionUser
+  /** 站点 Logo 地址（空串 = 用内置品牌图标），由 server layout 解析后透传 */
+  logoUrl: string
 }
 
-export function AppSidebar({ navKey, permissions, title, user }: AppSidebarProps) {
+export function AppSidebar({ navKey, permissions, title, user, logoUrl }: AppSidebarProps) {
   const pathname = usePathname()
   const locale = useLocale()
   const { state, isMobile } = useSidebar()
@@ -63,7 +65,7 @@ export function AppSidebar({ navKey, permissions, title, user }: AppSidebarProps
           <SidebarMenuItem>
             <SidebarMenuButton asChild size="lg" tooltip={collapsed ? 'Sparrow Panel' : undefined}>
               <Link href="/">
-                <SparrowMark className="size-8 shrink-0" />
+                <SiteLogo src={logoUrl} className="size-8 shrink-0" />
                 {collapsed ? null : (
                   <div className="grid flex-1 text-left leading-tight">
                     <span className="truncate font-semibold">Sparrow</span>

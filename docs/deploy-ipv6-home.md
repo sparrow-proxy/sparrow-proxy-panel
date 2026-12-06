@@ -320,11 +320,15 @@ sudo tee /etc/cron.d/sparrow-backup >/dev/null <<'EOF'
 0 3 * * * root cd /opt/sparrow/app/deploy && docker compose exec -T postgres pg_dump -U sparrow -Fc sparrow > /var/backups/sparrow/$(date +\%F).dump && find /var/backups/sparrow -name '*.dump' -mtime +14 -delete
 EOF
 
+# 备份主题文件（装了主题才需要；它们在 deploy/data，不在数据库里）
+0 3 * * * root tar -czf /var/backups/sparrow/data-$(date +\%F).tar.gz -C /opt/sparrow/app/deploy/data themes 2>/dev/null; find /var/backups/sparrow -name 'data-*.tar.gz' -mtime +14 -delete
+
 # 升级
 cd /opt/sparrow/app && git pull && ./deploy/up.sh
 ```
 
 > `deploy/.env` 里的 `MASTER_KEY` 加密了节点密钥/插件密钥，**必须单独备份**，它不在数据库里。
+> 面板运行时数据（主题文件）落在 `deploy/data`，由 `up.sh` 建目录并授权给容器用户，详见 [deploy-ubuntu.md §5.4](deploy-ubuntu.md)。
 
 ---
 

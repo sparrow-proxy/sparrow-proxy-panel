@@ -2,6 +2,7 @@ import 'server-only'
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { announcements, settings } from '@/lib/db/schema'
+import { getSiteLogoMeta, siteLogoHref } from './site-assets'
 
 export interface SiteAnnouncement {
   id: string
@@ -13,7 +14,10 @@ export interface SiteAnnouncement {
 
 export interface SiteConfig {
   name: string
+  /** 管理员填的外链（可为空）；上传的 Logo 优先于它 */
   logo: string
+  /** 实际用于 <img src> 的地址：上传件 > 外链 > 空串（空串表示用内置品牌图标） */
+  logoUrl: string
   icp: string
   /** settings.site.announcement 里的一行公告 */
   announcement: string
@@ -46,6 +50,15 @@ function asString(value: unknown, fallback = '') {
 
 function asBoolean(value: unknown, fallback: boolean) {
   return typeof value === 'boolean' ? value : fallback
+}
+
+/**
+ * 站点 Logo 实际地址：上传的优先，其次管理员填的外链，都没有返回空串。
+ * 上传件走内容哈希 URL（?v=），换图即换地址，浏览器不会用旧缓存。
+ */
+export async function resolveSiteLogoUrl(external: string): Promise<string> {
+  const meta = await getSiteLogoMeta()
+  return meta ? siteLogoHref(meta) : external
 }
 
 /** 站点配置 + 已发布公告（公告表为空时退回 settings 里的一行公告） */
@@ -94,11 +107,31 @@ export async function getSiteConfig(): Promise<SiteConfig> {
   return {
     name: asString(site.name, 'Sparrow Panel'),
     logo: asString(site.logo),
+    logoUrl: await resolveSiteLogoUrl(asString(site.logo)),
     icp: asString(site.icp),
     announcement: inline,
     registerOpen: asBoolean(register.open, true),
     inviteRequired: asBoolean(register.inviteRequired, false),
     announcements: list
+  }
+}
+
+/**
+ * 只取 Logo 地址，供布局/侧边栏使用。
+ *
+ * 和 getSiteName 一样：取不到就返回空串，让调用方回落到内置品牌图标，
+ * 不因为数据库抖动把整页渲染打挂。
+ */
+export async function getSiteLogoUrl(): Promise<string> {
+  try {
+    const [row] = await db
+      .select({ value: settings.value })
+      .from(settings)
+      .where(eq(settings.key, 'site'))
+      .limit(1)
+    return await resolveSiteLogoUrl(asString(parseJson(row?.value).logo))
+  } catch {
+    return ''
   }
 }
 

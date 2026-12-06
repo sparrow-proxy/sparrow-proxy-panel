@@ -87,6 +87,10 @@
 
 - [x] 仪表盘、商品、订单、订阅、节点、节点组、证书、用户、优惠券、日志、设置
 - [x] 设置页五个 Tab：站点 / 注册 / 支付（渠道卡片）/ 邮件（provider）/ 权限
+- [x] 站点 Logo 上传：`site_assets` 存 bytea，`POST/DELETE /admin/settings/logo`，
+      公开读 `/public/site/logo?v=<sha256>`（immutable）、动态 favicon、侧栏/登录页/首页统一渲染
+- [x] 面板数据目录持久化：`${PANEL_DATA_DIR:-./data}` bind mount 到容器 `/app/data`（主题文件），
+      `up.sh` 建目录 + chown uid 1001，`update.sh` 升级前额外打包 `data/themes`
 - [x] 插件列表 + 定时任务查看；安装接口显式 501（不假装成功）
 - [x] 手动触发定时任务（`POST /admin/jobs/{name}/run`）
 - [ ] 插件 git URL 安装流水线（接口、preview、进程监管）

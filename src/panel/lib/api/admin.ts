@@ -102,7 +102,7 @@ export interface MailSettingsDto {
 }
 
 export interface SettingsDto {
-  site: { name: string; logo: string; announcement: string; icp: string }
+  site: { name: string; logo: string; logoUrl: string; announcement: string; icp: string }
   register: { open: boolean; emailVerify: boolean; giftTrafficGb: number; inviteRequired: boolean }
   ticket: { emailNotify: boolean; defaultAssigneeId: string | null }
   payment: { epayEnabled: boolean; stripeEnabled: boolean }
@@ -467,6 +467,50 @@ export function useSaveSettings() {
       apiFetch<SettingsDto>('/api/v1/admin/settings', { method: 'PUT', body }),
     onSuccess: (data) => {
       qc.setQueryData(queryKeys.settings, data)
+      qc.invalidateQueries({ queryKey: ['logs'] })
+    }
+  })
+}
+
+/**
+ * 上传站点 Logo（multipart，字段名 file）。
+ *
+ * 成功后把 settings 缓存里的 logoUrl 换成新地址（带内容哈希），
+ * 这样管理端预览立刻更新，也不会命中旧缓存。
+ */
+export function useUploadSiteLogo() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (file: File) => {
+      const form = new FormData()
+      form.append('file', file)
+      return apiFetch<{ sha256: string }>('/api/v1/admin/settings/logo', {
+        method: 'POST',
+        body: form
+      })
+    },
+    onSuccess: (result) => {
+      qc.setQueryData<SettingsDto>(queryKeys.settings, (current) =>
+        current
+          ? {
+              ...current,
+              site: { ...current.site, logoUrl: `/api/v1/public/site/logo?v=${result.sha256.slice(0, 16)}` }
+            }
+          : current
+      )
+      qc.invalidateQueries({ queryKey: queryKeys.settings })
+      qc.invalidateQueries({ queryKey: ['logs'] })
+    }
+  })
+}
+
+/** 清除上传的 Logo：logoUrl 回落到外链或空串（内置品牌图标） */
+export function useDeleteSiteLogo() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => apiFetch<void>('/api/v1/admin/settings/logo', { method: 'DELETE' }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.settings })
       qc.invalidateQueries({ queryKey: ['logs'] })
     }
   })

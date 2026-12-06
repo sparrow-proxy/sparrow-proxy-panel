@@ -300,6 +300,8 @@ METHOD \n PATH \n TIMESTAMP \n NONCE \n SHA256(body)
 | GET | `/admin/settings` | `admin:settings:read` |
 | PUT | `/admin/settings` | `admin:settings:write` |
 | POST | `/admin/settings/mail/test` | `admin:settings:write`（用当前配置发测试信） |
+| POST | `/admin/settings/logo` | `admin:settings:write`（multipart `file`；PNG/WebP/ICO，≤ 2 MB） |
+| DELETE | `/admin/settings/logo` | `admin:settings:write`（清除上传件，回落到外链/内置图标） |
 | GET | `/admin/agent/release` | `admin:settings:read`（当前 Agent 版本 / 平台 / 是否命中缓存） |
 | GET | `/admin/payment/gateways` | `admin:settings:read`（渠道声明 + 脱敏配置） |
 | PUT | `/admin/payment/gateways/{key}` | `admin:settings:write`（`••••` 表示不修改密钥） |
@@ -319,6 +321,7 @@ METHOD \n PATH \n TIMESTAMP \n NONCE \n SHA256(body)
 |---|---|
 | `GET /api/v1/public/plans` | 商品列表（匿名可访问，带缓存头） |
 | `GET /api/v1/public/site` | 站点配置（站点名、Logo、公告、是否开放注册） |
+| `GET /api/v1/public/site/logo?v=<sha256 前 16 位>` | 站点 Logo 二进制（公开；带正确 `v` 时 `immutable` 缓存一年，不带 `v` 时 `max-age=60` + ETag/304；没有上传件返回 404） |
 | `GET /sub/{token}` | 订阅输出（纯文本，格式由 `?format=` 或 Accept 头决定） |
 | `GET /sub/{token}/info` | 订阅信息（JSON，用户端"订阅设置"用） |
 | `POST /api/v1/pay/{gateway}/callback` | 支付回调（网关插件注册） |

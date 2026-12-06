@@ -1,6 +1,6 @@
 /**
  * 麻雀站点标识（品牌图形）。
- * 与 app/icon.svg、app/apple-icon.png、app/favicon.ico 同源：绿色底 + 深色麻雀剪影。
+ * 与 public/brand/app-icon.svg、apple-icon.png、favicon.ico 同源：绿色底 + 深色麻雀剪影。
  * 颜色固定为品牌色，不随主题反色，保证 favicon 与站内 logo 观感一致。
  */
 export function SparrowMark({ className }: { className?: string }) {

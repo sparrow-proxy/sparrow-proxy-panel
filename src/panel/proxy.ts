@@ -61,7 +61,5 @@ export const config = {
    * 匹配静态文件会让鉴权/重写逻辑误伤 CSS/JS/图片。
    * /theme-assets 必须留在 matcher 内 —— 由 proxy 自己返回文件，Next 没有对应的 route。
    */
-  matcher: [
-    '/((?!api|_next/static|_next/image|brand|favicon\\.ico|icon\\.svg|apple-icon\\.png).*)'
-  ]
+  matcher: ['/((?!api|_next/static|_next/image|brand).*)']
 }

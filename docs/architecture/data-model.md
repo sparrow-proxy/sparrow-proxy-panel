@@ -422,7 +422,24 @@ id pk, name, type enum(url, git, marketplace), url text, enabled bool, last_sync
 | login_logs | id bigserial, user_id, ip inet, user_agent text, success bool, reason varchar(64), created_at |
 | task_runs | id pk, name varchar(64), status enum(running, success, failed), started_at, finished_at, error text, meta jsonb |
 | webhooks | id pk, url, secret, events text[], enabled bool, created_at |
+| site_assets | key pk（资源名，如 `logo`）, mime_type, size, sha256, data bytea, updated_at |
 
+### site_assets（站点级二进制资源）
+
+与 `ticket_attachments` 分开建表的原因：访问模型和生命周期都相反。
+
+| | ticket_attachments | site_assets |
+|---|---|---|
+| 可见性 | 私有，每次读都要鉴权 | 公开，未登录访客也要能取 |
+| 缓存 | `private, max-age=300` | 内容哈希 URL + `immutable` 一年 |
+| 生命周期 | 会堆未认领的孤儿记录，需要 GC | 单行覆盖，没有孤儿 |
+
+- 存取统一走 `lib/storage/types.ts` 的 `BlobStore` 接口，当前实现是 `lib/storage/pg.ts`（bytea）。
+  将来附件量涨到不该再塞库时，加一个 S3/MinIO 实现即可，服务层不用改。
+- `sha256` 是**内容哈希**：对外地址写成 `/api/v1/public/site/logo?v=<sha256 前 16 位>`，
+  换图即换 URL，可以安全地 `immutable` 缓存，不需要主动失效。
+- 类型按**文件头魔数**校验，不信客户端给的 `file.type`；公开接口不收 SVG（能内嵌脚本）。
+  当前白名单：PNG / WebP / ICO，单张 ≤ 2 MB。
 
 ### settings 的 key 约定
 
@@ -430,7 +447,7 @@ id pk, name, type enum(url, git, marketplace), url text, enabled bool, last_sync
 
 | key | 内容 | 谁读写 |
 |---|---|---|
-| `site` | 站点名、Logo、公告、备案号 | 管理端「站点」Tab、公开接口 `/public/site` |
+| `site` | 站点名、Logo **外链**、公告、备案号（上传的 Logo 在 `site_assets`，优先于外链） | 管理端「站点」Tab、公开接口 `/public/site` |
 | `register` | 开放注册、邮箱验证、赠送流量、邀请码 | 管理端「注册」Tab |
 | `mail` | `provider` + `resend`/`smtp` 配置 + `testTo`（密钥脱敏、`••••` 回写不覆盖） | [notify-providers](notify-providers.md) |
 | `payment` | 仅保留 `{ default: "payment-epay" }`；各渠道配置已迁到 `plugins.config` | 管理端「支付」Tab |

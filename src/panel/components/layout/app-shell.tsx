@@ -11,13 +11,21 @@ interface AppShellProps {
   permissions: string[]
   title: string
   user: SessionUser
+  /** 站点 Logo 地址（空串 = 用内置品牌图标） */
+  logoUrl: string
   children: React.ReactNode
 }
 
-export function AppShell({ navKey, permissions, title, user, children }: AppShellProps) {
+export function AppShell({ navKey, permissions, title, user, logoUrl, children }: AppShellProps) {
   return (
     <SidebarProvider>
-      <AppSidebar navKey={navKey} permissions={permissions} title={title} user={user} />
+      <AppSidebar
+        navKey={navKey}
+        permissions={permissions}
+        title={title}
+        user={user}
+        logoUrl={logoUrl}
+      />
       <SidebarInset>
         <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background/80 px-4 backdrop-blur">
           <SidebarTrigger className="-ml-1" />

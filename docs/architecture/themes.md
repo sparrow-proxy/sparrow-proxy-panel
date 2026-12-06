@@ -104,7 +104,9 @@ ${THEME_DIR:-<cwd>/data/themes}/
 ```
 
 - 数据库（`plugins` 表，`type='theme'`）只存**元信息**：repo_url / commit_sha / manifest / status
-- 文件只落磁盘；容器部署时需要给 `/app/data` 加 volume
+- 文件只落磁盘；容器部署时 compose 把 `${PANEL_DATA_DIR:-./data}` bind mount 到 `/app/data`
+  （`up.sh` 负责建目录并 chown 给容器里的 nextjs uid 1001）。**没有这个挂载，`./update.sh`
+  重建容器后主题会消失，而 `settings.active_theme` 还在库里 → 主题突然失效。**
 - 升级 = 装到新目录，保留 `previous_version` 供回滚
 
 ## 6. GitHub 自动发现

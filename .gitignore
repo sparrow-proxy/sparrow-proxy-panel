@@ -14,5 +14,9 @@ next-env.d.ts
 # 主题/插件落盘目录（运行时数据：data/themes、data/tmp，不进仓库）
 /src/panel/data/
 
+# 面板运行时数据（compose bind mount 到容器 /app/data：主题文件、备份与导出）
+# 必须忽略，否则 deploy/update.sh 的「有本地改动就中止升级」会直接拒绝升级。
+/deploy/data/
+
 # 本地构建覆盖（字体域名等环境相关，不提交）
 deploy/compose.override.yaml

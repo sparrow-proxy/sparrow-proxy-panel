@@ -101,7 +101,7 @@ cd /opt/sparrow/app/deploy
 
 docker compose logs -f panel      # 日志
 docker compose restart panel      # 重启
-./up.sh --down                    # 停止（数据在 volume）
+./up.sh --down                    # 停止（数据库在 volume，主题文件在 deploy/data）
 ./up.sh --no-build                # 改了 .env 后生效
 
 # 升级（推荐：自动备份 + 迁移检查）
@@ -109,7 +109,8 @@ docker compose restart panel      # 重启
 ```
 
 `update.sh` 会依次做：`git pull --ff-only` → 备份数据库到 `/var/backups/sparrow/` →
-`docker compose up -d --build`（`migrate` 容器自动跑新迁移，失败则 panel 不启动）→
+备份面板数据目录（`data/themes` → `data-*.tar.gz`）→ `docker compose up -d --build`
+（`migrate` 容器自动跑新迁移，失败则 panel 不启动）→
 等 panel healthy → 打印迁移日志与容器状态。
 
 ```bash
@@ -122,6 +123,27 @@ docker compose restart panel      # 重启
 回滚：`git checkout <上一个 commit> && ./update.sh --force`（数据库迁移一般不可逆，
 需要的话用升级时生成的备份 `pg_restore` 恢复）。
 
+### 面板数据目录（`deploy/data`）
+
+除了数据库，面板还有一份**必须持久化**的运行时数据，落在宿主机：
+
+```
+deploy/data/            # = ${PANEL_DATA_DIR:-./data}，bind mount 到容器 /app/data
+  themes/               # 已安装的主题文件（数据库里只有元信息）
+  tmp/                  # 主题安装临时目录
+  backups/              # 面板自己产生的备份 / 导出
+```
+
+`up.sh` 会建好这个目录并 `chown` 给容器里的 `nextjs`（uid 1001）。想放到数据盘就在
+`deploy/.env` 里设绝对路径：
+
+```bash
+PANEL_DATA_DIR=/mnt/data/sparrow
+```
+
+> ⚠️ 目录属主不是 uid 1001 时，主题安装和备份会报 `EACCES`。修：
+> `sudo chown -R 1001:1001 /opt/sparrow/app/deploy/data`
+
 备份（每天 3 点，保留 14 天）：
 
 ```bash
@@ -131,13 +153,29 @@ sudo tee /etc/cron.d/sparrow-backup >/dev/null <<'EOF'
 EOF
 ```
 
+主题文件不在数据库里，cron 备份要**再加一行**（装了主题才需要）：
+
+```bash
+0 3 * * * root tar -czf /var/backups/sparrow/data-$(date +\%F).tar.gz -C /opt/sparrow/app/deploy/data themes 2>/dev/null; find /var/backups/sparrow -name 'data-*.tar.gz' -mtime +14 -delete
+```
+
 恢复：
 
 ```bash
+# 数据库
 docker compose exec -T postgres pg_restore -U sparrow -d sparrow --clean --if-exists < /var/backups/sparrow/2026-11-01.dump
+
+# 主题文件（先停面板，避免安装/卸载中途读到半个目录）
+docker compose stop panel
+sudo tar -xzf /var/backups/sparrow/data-2026-11-01.tar.gz -C /opt/sparrow/app/deploy/data
+sudo chown -R 1001:1001 /opt/sparrow/app/deploy/data
+docker compose start panel
 ```
 
-> `deploy/.env` 里的 `MASTER_KEY` 加密了节点密钥/插件密钥，**必须单独备份**（密码管理器），它不在数据库里；丢了节点要重新注册。
+> 只恢复数据库、不恢复 `data/themes` 的话，`settings.active_theme` 会指向一个不存在的目录，
+> 面板会回落默认主题（不会崩，但主题等于白装）。
+
+> `deploy/.env` 里的 `MASTER_KEY` 加密了节点密钥/插件密钥，**必须单独备份**（密码管理器），它不在数据库里也不在 `data/` 里；丢了节点要重新注册。
 
 ## 5.5 境外访问优化
 
@@ -425,5 +463,7 @@ curl -fsSL https://你的域名/agent/install.sh | sudo sh -s -- --url https://�
 | 改了配置但构建行为没变 | 服务器代码没更新：`./update.sh`（或 `./up.sh --pull`）后再构建 |
 | 升级时报「代码有本地改动」 | 服务器上有人改过代码，先 `cd .. && git status` 看清楚，提交或 stash 后再升级 |
 | 升级时备份失败 | 备份目录不可写：`sudo mkdir -p /var/backups/sparrow && sudo chown $USER /var/backups/sparrow`，或设 `SPARROW_BACKUP_DIR` 指向可写目录 |
+| 主题安装 / 备份报 `EACCES` | `deploy/data` 属主不是容器用户：`sudo chown -R 1001:1001 /opt/sparrow/app/deploy/data` |
+| 升级后主题失效 | `data/themes` 没跟着恢复：从备份解包 `tar -xzf data-*.tar.gz -C deploy/data` 后重启 panel（详见 §5.4） |
 | 重启机器后没起来 | `sudo systemctl enable docker`（compose 服务已设 `restart: unless-stopped`） |
 | 节点一直离线 | 节点上 `sparrow-agent doctor`；面板看节点是否已注册 |

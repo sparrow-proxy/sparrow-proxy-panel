@@ -7,6 +7,7 @@
 # 做的事：
 #   1. git pull --ff-only 拉最新代码
 #   2. 备份数据库（迁移前，失败会中断升级）
+#   2.5 备份面板数据目录 data/themes（主题文件不在数据库里；失败只告警）
 #   3. docker compose up -d --build 重建并启动
 #      （migrate 容器会自动执行新迁移，失败则 panel 不会启动）
 #   4. 等面板健康，打印迁移与状态摘要
@@ -141,6 +142,34 @@ if [[ "$DO_BACKUP" -eq 1 ]]; then
   fi
 fi
 
+# ---------- 3.5 备份面板数据目录（主题文件等） ----------
+# 数据库备份不含 data/ 下的主题文件：装了主题的站点只恢复库会出现
+# 「settings.active_theme 指向一个不存在的目录」。这里单独打包一份，失败只告警不中止。
+DATA_BACKUP=""
+if [[ "$DO_BACKUP" -eq 1 ]]; then
+  DATA_DIR="${PANEL_DATA_DIR:-./data}"
+  [[ "$DATA_DIR" = /* ]] || DATA_DIR="$(pwd)/${DATA_DIR#./}"
+
+  if [[ -d "$DATA_DIR/themes" ]] && [[ -n "$(ls -A "$DATA_DIR/themes" 2>/dev/null)" ]]; then
+    DATA_BACKUP_DIR="${SPARROW_BACKUP_DIR:-/var/backups/sparrow}"
+    if mkdir -p "$DATA_BACKUP_DIR" 2>/dev/null && [[ -w "$DATA_BACKUP_DIR" ]]; then
+      DATA_BACKUP="$DATA_BACKUP_DIR/data-$(date +%F-%H%M%S).tar.gz"
+      log "备份面板数据目录 → $DATA_BACKUP"
+      if tar -czf "$DATA_BACKUP" -C "$DATA_DIR" themes 2>/dev/null && [[ -s "$DATA_BACKUP" ]]; then
+        log "数据目录备份完成（$(du -h "$DATA_BACKUP" | cut -f1)）"
+      else
+        rm -f "$DATA_BACKUP"
+        DATA_BACKUP=""
+        warn "数据目录备份失败（不影响升级；主题文件仍在 $DATA_DIR）"
+      fi
+    else
+      warn "备份目录不可写（$DATA_BACKUP_DIR），跳过数据目录备份"
+    fi
+  else
+    log "没有已安装的主题，跳过数据目录备份"
+  fi
+fi
+
 # ---------- 4. 重建并启动 ----------
 if [[ "$DO_BUILD" -eq 0 ]]; then
   log "不重建镜像，只重启"
@@ -198,6 +227,9 @@ else
 fi
 if [[ -n "$BACKUP_FILE" ]]; then
   printf '  备份：%s\n' "$BACKUP_FILE"
+fi
+if [[ -n "$DATA_BACKUP" ]]; then
+  printf '  数据：%s\n' "$DATA_BACKUP"
 fi
 printf '  日志： %s compose logs -f panel\n' "${DOCKER[*]}"
 printf '  回滚： git checkout <上一个commit> && ./update.sh --force\n'

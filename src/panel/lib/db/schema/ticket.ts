@@ -1,7 +1,6 @@
 import { sql } from 'drizzle-orm'
 import {
   boolean,
-  customType,
   index,
   integer,
   pgTable,
@@ -10,20 +9,9 @@ import {
   uniqueIndex,
   uuid
 } from 'drizzle-orm/pg-core'
+import { bytea } from './bytes'
 import { ticketAuthorTypeEnum, ticketStatusEnum } from './enums'
 import { users } from './identity'
-
-/**
- * bytea：截图直接存库，部署不需要额外挂载数据卷（容器里 /app 对 nextjs 只读）。
- *
- * 注意：drizzle-kit 0.31 的 pgNativeTypes 里没有 bytea，生成的 SQL 会写成
- * `"data" "bytea"`（带引号、非法）。每次新增 bytea 列的迁移都需要手工去掉引号。
- */
-const bytea = customType<{ data: Buffer; driverData: Buffer }>({
-  dataType() {
-    return 'bytea'
-  }
-})
 
 /**
  * 工单：用户提问 → 自动分派处理人 → 双方在同一个会话里往来。

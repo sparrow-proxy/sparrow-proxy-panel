@@ -1,14 +1,17 @@
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
-import { SparrowMark } from '@/components/brand/sparrow-mark'
+import { SiteLogo } from '@/components/brand/site-logo'
+import { getSiteLogoUrl } from '@/lib/services/site'
 
-export default function MarketingLayout({ children }: { children: React.ReactNode }) {
+export default async function MarketingLayout({ children }: { children: React.ReactNode }) {
+  const logoUrl = await getSiteLogoUrl()
+
   return (
     <div className="flex min-h-svh flex-col">
       <header className="sticky top-0 z-10 border-b bg-background/80 backdrop-blur">
         <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-6 px-4">
           <Link href="/" className="flex items-center gap-2 font-semibold">
-            <SparrowMark className="size-7 shrink-0" />
+            <SiteLogo src={logoUrl} className="size-7 shrink-0" />
             Sparrow
           </Link>
           <nav className="hidden items-center gap-4 text-sm text-muted-foreground md:flex">
