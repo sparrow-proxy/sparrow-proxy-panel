@@ -271,12 +271,10 @@ export default function PlanDetailPage() {
               <ShoppingCart data-icon aria-hidden="true" />
               {available ? (createOrder.isPending ? '正在下单…' : '立即购买') : '已售罄'}
             </Button>
-            <Button
-              className="w-full"
-              variant="outline"
-              onClick={() => toast.info('工单系统尚未接入')}
-            >
-              咨询客服
+            <Button className="w-full" variant="outline" asChild>
+              <Link href={`/dashboard/tickets?plan=${encodeURIComponent(plan.name)}`}>
+                咨询客服
+              </Link>
             </Button>
 
             <p className="text-xs text-muted-foreground">

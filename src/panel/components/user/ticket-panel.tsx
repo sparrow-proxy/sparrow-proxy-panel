@@ -39,10 +39,11 @@ function toastError(error: unknown, fallback: string) {
   toast.error(fallback, { description: error instanceof ApiClientError ? error.message : '请稍后重试' })
 }
 
-export function UserTickets() {
+export function UserTickets({ planName }: { planName?: string }) {
   const queryClient = useQueryClient()
   const [status, setStatus] = useState<'all' | TicketStatus>('all')
-  const [createOpen, setCreateOpen] = useState(false)
+  // 从商品详情「咨询客服」进来时直接弹出提交框（服务端已把 plan 透传进来）
+  const [createOpen, setCreateOpen] = useState(Boolean(planName))
   const [activeId, setActiveId] = useState<string | null>(null)
 
   const list = useQuery({
@@ -153,6 +154,8 @@ export function UserTickets() {
       <NewTicketDialog
         open={createOpen}
         onOpenChange={setCreateOpen}
+        defaultSubject={planName ? `咨询套餐：${planName}` : undefined}
+        defaultCategoryKey="billing"
         onCreated={() => queryClient.invalidateQueries({ queryKey: ['tickets'] })}
       />
 
@@ -171,14 +174,19 @@ export function UserTickets() {
 function NewTicketDialog({
   open,
   onOpenChange,
-  onCreated
+  onCreated,
+  defaultSubject,
+  defaultCategoryKey
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   onCreated: () => void
+  /** 从商品详情「咨询客服」进来时预填 */
+  defaultSubject?: string
+  defaultCategoryKey?: string
 }) {
   const [categoryId, setCategoryId] = useState('')
-  const [subject, setSubject] = useState('')
+  const [subject, setSubject] = useState(defaultSubject ?? '')
   const [content, setContent] = useState('')
 
   const categories = useQuery({
@@ -187,13 +195,19 @@ function NewTicketDialog({
     queryFn: () => apiFetch<TicketCategoryDto[]>('/api/v1/user/ticket-categories')
   })
 
+  // 没有手动选择时，用调用方指定的默认类别（如从商品页进来默认「套餐与订单」）
+  const defaultCategoryId = defaultCategoryKey
+    ? (categories.data?.find((item) => item.key === defaultCategoryKey)?.id ?? '')
+    : ''
+  const effectiveCategoryId = categoryId || defaultCategoryId
+
   const create = useMutation({
     mutationFn: (body: { categoryId: string; subject: string; content: string }) =>
       apiFetch<TicketDetailDto>('/api/v1/user/tickets', { method: 'POST', body }),
     onSuccess: (ticket) => {
       toast.success(`工单 ${ticket.ticketNo} 已提交`, { description: '我们会尽快回复你' })
       setCategoryId('')
-      setSubject('')
+      setSubject(defaultSubject ?? '')
       setContent('')
       onOpenChange(false)
       onCreated()
@@ -204,7 +218,7 @@ function NewTicketDialog({
   const fallback = categories.data?.find((item) => item.isFallback)
 
   function submit() {
-    if (!categoryId) {
+    if (!effectiveCategoryId) {
       toast.error('请选择问题类别')
       return
     }
@@ -216,7 +230,7 @@ function NewTicketDialog({
       toast.error('请把问题描述得再具体一些')
       return
     }
-    create.mutate({ categoryId, subject: subject.trim(), content: content.trim() })
+    create.mutate({ categoryId: effectiveCategoryId, subject: subject.trim(), content: content.trim() })
   }
 
   return (
@@ -233,7 +247,7 @@ function NewTicketDialog({
         <FieldGroup>
           <Field>
             <FieldLabel>问题类别</FieldLabel>
-            <Select value={categoryId} onValueChange={setCategoryId}>
+            <Select value={effectiveCategoryId} onValueChange={setCategoryId}>
               <SelectTrigger className="w-full" aria-label="问题类别">
                 <SelectValue placeholder="选择类别" />
               </SelectTrigger>
@@ -246,9 +260,9 @@ function NewTicketDialog({
                 ))}
               </SelectContent>
             </Select>
-            {categoryId && categories.data?.find((item) => item.id === categoryId)?.description ? (
+            {categories.data?.find((item) => item.id === effectiveCategoryId)?.description ? (
               <FieldDescription>
-                {categories.data.find((item) => item.id === categoryId)?.description}
+                {categories.data.find((item) => item.id === effectiveCategoryId)?.description}
               </FieldDescription>
             ) : null}
           </Field>
