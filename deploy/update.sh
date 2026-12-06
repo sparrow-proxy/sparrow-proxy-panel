@@ -145,11 +145,26 @@ fi
 # ---------- 3.5 备份面板数据目录（主题文件等） ----------
 # 数据库备份不含 data/ 下的主题文件：装了主题的站点只恢复库会出现
 # 「settings.active_theme 指向一个不存在的目录」。这里单独打包一份，失败只告警不中止。
+#
+# 顺带把这个目录建好并授权：老部署第一次升到「带 data volume」的版本时，
+# 如果目录不存在，docker 会自己建一个 root:root 的，容器里的 nextjs(uid 1001)
+# 写不进去，主题安装和备份会直接 EACCES。
+DATA_DIR="${PANEL_DATA_DIR:-./data}"
+[[ "$DATA_DIR" = /* ]] || DATA_DIR="$(pwd)/${DATA_DIR#./}"
+
+if mkdir -p "$DATA_DIR"/{themes,tmp,backups} 2>/dev/null; then
+  if ! chown -R 1001:1001 "$DATA_DIR" 2>/dev/null; then
+    if [[ "${DOCKER[0]}" == "sudo" ]]; then
+      sudo chown -R 1001:1001 "$DATA_DIR" 2>/dev/null || true
+    fi
+  fi
+  log "面板数据目录：$DATA_DIR"
+else
+  warn "无法创建数据目录 $DATA_DIR（主题安装会失败）；请手动 mkdir 并 chown 1001:1001"
+fi
+
 DATA_BACKUP=""
 if [[ "$DO_BACKUP" -eq 1 ]]; then
-  DATA_DIR="${PANEL_DATA_DIR:-./data}"
-  [[ "$DATA_DIR" = /* ]] || DATA_DIR="$(pwd)/${DATA_DIR#./}"
-
   if [[ -d "$DATA_DIR/themes" ]] && [[ -n "$(ls -A "$DATA_DIR/themes" 2>/dev/null)" ]]; then
     DATA_BACKUP_DIR="${SPARROW_BACKUP_DIR:-/var/backups/sparrow}"
     if mkdir -p "$DATA_BACKUP_DIR" 2>/dev/null && [[ -w "$DATA_BACKUP_DIR" ]]; then
