@@ -123,6 +123,23 @@ if [[ "$DO_BUILD" -eq 1 && "$DO_PULL" -eq 1 && "$FORCE" -eq 0 && -n "$OLD_HEAD" 
   log "无新提交，跳过重建（--force 可强制重建）"
 fi
 
+# ---------- 2.5 脚本自身被更新则重新执行 ----------
+# Bash 会把整个脚本读进内存再执行，`git pull` 改了 update.sh 本身也不会影响
+# 正在跑的这一份 —— 新逻辑（例如建 data 目录、chown uid 1001）要等下一次才生效。
+# 这里检测到自身变化就 exec 新版本，避免「升级完发现修复没生效」。
+if [[ -n "$OLD_HEAD" && -n "$NEW_HEAD" && "$OLD_HEAD" != "$NEW_HEAD" ]]; then
+  if "${GIT[@]}" diff --name-only "$OLD_HEAD" "$NEW_HEAD" -- deploy/update.sh 2>/dev/null | grep -q .; then
+    log "update.sh 自身已更新，用新版本继续"
+    # 已经在 sudo 下就跑新脚本；否则带上 sudo（与应用 Docker 的方式一致）
+    if [[ "$(id -u)" -eq 0 ]]; then
+      exec bash "$0" --no-pull "$@"
+    elif command -v sudo >/dev/null 2>&1; then
+      exec sudo bash "$0" --no-pull "$@"
+    fi
+    warn "无法自动重新执行 update.sh，请再跑一次 ./update.sh 让新逻辑生效"
+  fi
+fi
+
 # ---------- 3. 备份数据库（迁移前） ----------
 BACKUP_FILE=""
 if [[ "$DO_BACKUP" -eq 1 ]]; then
@@ -152,16 +169,24 @@ fi
 DATA_DIR="${PANEL_DATA_DIR:-./data}"
 [[ "$DATA_DIR" = /* ]] || DATA_DIR="$(pwd)/${DATA_DIR#./}"
 
-if mkdir -p "$DATA_DIR"/{themes,tmp,backups} 2>/dev/null; then
-  if ! chown -R 1001:1001 "$DATA_DIR" 2>/dev/null; then
-    if [[ "${DOCKER[0]}" == "sudo" ]]; then
-      sudo chown -R 1001:1001 "$DATA_DIR" 2>/dev/null || true
-    fi
+# 非 root 运行时，deploy/ 通常是 root 所有，mkdir 需要 sudo
+if ! mkdir -p "$DATA_DIR"/{themes,tmp,backups} 2>/dev/null; then
+  if command -v sudo >/dev/null 2>&1 && sudo mkdir -p "$DATA_DIR"/{themes,tmp,backups} 2>/dev/null; then
+    :
+  else
+    warn "无法创建数据目录 $DATA_DIR（主题安装会失败）；请手动 mkdir 并 chown 1001:1001"
   fi
-  log "面板数据目录：$DATA_DIR"
-else
-  warn "无法创建数据目录 $DATA_DIR（主题安装会失败）；请手动 mkdir 并 chown 1001:1001"
 fi
+
+# 属主必须是容器里的 nextjs(uid 1001)，否则主题安装/备份会 EACCES
+if ! chown -R 1001:1001 "$DATA_DIR" 2>/dev/null; then
+  if command -v sudo >/dev/null 2>&1; then
+    sudo chown -R 1001:1001 "$DATA_DIR" 2>/dev/null || warn "chown $DATA_DIR 失败，请手动 sudo chown -R 1001:1001 $DATA_DIR"
+  else
+    warn "chown $DATA_DIR 失败，请手动 sudo chown -R 1001:1001 $DATA_DIR"
+  fi
+fi
+log "面板数据目录：$DATA_DIR"
 
 DATA_BACKUP=""
 if [[ "$DO_BACKUP" -eq 1 ]]; then
