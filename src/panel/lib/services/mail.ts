@@ -26,6 +26,20 @@ function codeBlock(code: string) {
   return `<p style="margin:0 0 16px;font-size:32px;font-weight:700;letter-spacing:8px">${code}</p>`
 }
 
+export function buildRegisterCodeMessage(to: string, code: string): MailMessage {
+  return {
+    to,
+    subject: '注册验证码',
+    html: layout(
+      '注册验证码',
+      `<p style="margin:0 0 16px;font-size:14px;line-height:1.6">你正在注册 Sparrow 面板账号，验证码为：</p>
+       ${codeBlock(code)}
+       <p style="margin:0;font-size:14px;line-height:1.6">验证码 ${TTL_MINUTES} 分钟内有效，请勿泄露给他人。若非本人操作，请忽略本邮件。</p>`
+    ),
+    text: `注册验证码：${code}\n验证码 ${TTL_MINUTES} 分钟内有效，请勿泄露给他人。若非本人操作，请忽略本邮件。`
+  }
+}
+
 export function buildLoginCodeMessage(to: string, code: string): MailMessage {
   return {
     to,
