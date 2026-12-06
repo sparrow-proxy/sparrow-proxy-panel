@@ -28,10 +28,17 @@ interface RequestOptions {
 
 /** 前端统一入口：解析契约里的错误结构，401 跳登录 */
 export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  // FormData（上传截图）不能手动设 content-type，浏览器要自己带 boundary
+  const isFormData = options.body instanceof FormData
+
   const response = await fetch(path, {
     method: options.method ?? 'GET',
-    headers: options.body ? { 'content-type': 'application/json' } : undefined,
-    body: options.body ? JSON.stringify(options.body) : undefined,
+    headers: isFormData ? undefined : options.body ? { 'content-type': 'application/json' } : undefined,
+    body: isFormData
+      ? (options.body as FormData)
+      : options.body
+        ? JSON.stringify(options.body)
+        : undefined,
     signal: options.signal,
     credentials: 'same-origin'
   })

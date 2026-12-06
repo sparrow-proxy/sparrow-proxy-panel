@@ -8,6 +8,7 @@ export type {
   AdminTicketSummaryDto,
   TicketAssigneeDto
 } from './types'
+import { uploadTicketAttachments } from './uploads'
 import type {
   AdminTicketCategoryDto,
   AdminTicketDetailDto,
@@ -372,11 +373,14 @@ export function useAdminTicket(id: string | null) {
 export function useReplyTicket(id: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (body: { content: string; internal?: boolean }) =>
-      apiFetch<AdminTicketDetailDto>(`/api/v1/admin/tickets/${id}/messages`, {
+    mutationFn: async (input: { content: string; internal?: boolean; files?: File[] }) => {
+      const { files = [], ...body } = input
+      const uploaded = await uploadTicketAttachments(files)
+      return apiFetch<AdminTicketDetailDto>(`/api/v1/admin/tickets/${id}/messages`, {
         method: 'POST',
-        body
-      }),
+        body: { ...body, attachmentIds: uploaded.map((item) => item.id) }
+      })
+    },
     onSuccess: (data) => {
       qc.setQueryData(['admin-ticket', id], data)
       qc.invalidateQueries({ queryKey: ['admin-tickets'] })

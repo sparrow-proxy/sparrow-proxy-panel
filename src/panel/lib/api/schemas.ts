@@ -242,16 +242,24 @@ export const setupSchema = z
 
 /* ---------------------------------- 工单 ---------------------------------- */
 
+/** 工单附件：先上传拿 id，再在建单/回复时带上 */
+const attachmentIdsSchema = z
+  .array(z.string().uuid('附件 ID 不合法'))
+  .max(3, '每条消息最多 3 张截图')
+  .optional()
+
 /** 用户提交工单：类别 + 标题 + 首条内容 */
 export const ticketCreateSchema = z.object({
   categoryId: z.string().uuid('请选择问题类别'),
   subject: z.string().trim().min(2, '标题至少 2 个字').max(120, '标题最多 120 个字'),
-  content: z.string().trim().min(5, '请描述遇到的问题（至少 5 个字）').max(5000, '内容最多 5000 个字')
+  content: z.string().trim().min(5, '请描述遇到的问题（至少 5 个字）').max(5000, '内容最多 5000 个字'),
+  attachmentIds: attachmentIdsSchema
 })
 
 /** 工单里回一条消息 */
 export const ticketReplySchema = z.object({
   content: z.string().trim().min(1, '请输入内容').max(5000, '内容最多 5000 个字'),
   /** 仅管理员可用：内部备注，用户端不可见 */
-  internal: z.boolean().optional()
+  internal: z.boolean().optional(),
+  attachmentIds: attachmentIdsSchema
 })

@@ -10,6 +10,11 @@ import { Button } from '@/components/ui/button'
 import { DataTable } from '@/components/common/data-table'
 import { TicketStatusBadge, TICKET_STATUS_LABELS } from '@/components/common/ticket-status'
 import {
+  AttachmentList,
+  AttachmentPicker
+} from '@/components/common/ticket-attachments'
+import { uploadTicketAttachments } from '@/lib/api/uploads'
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -188,6 +193,7 @@ function NewTicketDialog({
   const [categoryId, setCategoryId] = useState('')
   const [subject, setSubject] = useState(defaultSubject ?? '')
   const [content, setContent] = useState('')
+  const [files, setFiles] = useState<File[]>([])
 
   const categories = useQuery({
     queryKey: ['ticket-categories'],
@@ -202,13 +208,20 @@ function NewTicketDialog({
   const effectiveCategoryId = categoryId || defaultCategoryId
 
   const create = useMutation({
-    mutationFn: (body: { categoryId: string; subject: string; content: string }) =>
-      apiFetch<TicketDetailDto>('/api/v1/user/tickets', { method: 'POST', body }),
+    mutationFn: async (body: { categoryId: string; subject: string; content: string; files: File[] }) => {
+      const { files: pendingFiles, ...payload } = body
+      const uploaded = await uploadTicketAttachments(pendingFiles)
+      return apiFetch<TicketDetailDto>('/api/v1/user/tickets', {
+        method: 'POST',
+        body: { ...payload, attachmentIds: uploaded.map((item) => item.id) }
+      })
+    },
     onSuccess: (ticket) => {
       toast.success(`工单 ${ticket.ticketNo} 已提交`, { description: '我们会尽快回复你' })
       setCategoryId('')
       setSubject(defaultSubject ?? '')
       setContent('')
+      setFiles([])
       onOpenChange(false)
       onCreated()
     },
@@ -230,7 +243,12 @@ function NewTicketDialog({
       toast.error('请把问题描述得再具体一些')
       return
     }
-    create.mutate({ categoryId: effectiveCategoryId, subject: subject.trim(), content: content.trim() })
+    create.mutate({
+      categoryId: effectiveCategoryId,
+      subject: subject.trim(),
+      content: content.trim(),
+      files
+    })
   }
 
   return (
@@ -290,6 +308,11 @@ function NewTicketDialog({
             />
             <FieldDescription>信息越完整，处理越快。</FieldDescription>
           </Field>
+
+          <Field>
+            <FieldLabel>截图（可选）</FieldLabel>
+            <AttachmentPicker value={files} onChange={setFiles} disabled={create.isPending} />
+          </Field>
         </FieldGroup>
 
         <DialogFooter>
@@ -319,6 +342,7 @@ function TicketThreadSheet({
 }) {
   const queryClient = useQueryClient()
   const [content, setContent] = useState('')
+  const [files, setFiles] = useState<File[]>([])
 
   const detail = useQuery({
     queryKey: ['ticket', id],
@@ -327,14 +351,17 @@ function TicketThreadSheet({
   })
 
   const reply = useMutation({
-    mutationFn: (text: string) =>
-      apiFetch<TicketDetailDto>(`/api/v1/user/tickets/${id}/messages`, {
+    mutationFn: async (input: { content: string; files: File[] }) => {
+      const uploaded = await uploadTicketAttachments(input.files)
+      return apiFetch<TicketDetailDto>(`/api/v1/user/tickets/${id}/messages`, {
         method: 'POST',
-        body: { content: text }
-      }),
+        body: { content: input.content, attachmentIds: uploaded.map((item) => item.id) }
+      })
+    },
     onSuccess: (data) => {
       queryClient.setQueryData(['ticket', id], data)
       setContent('')
+      setFiles([])
       onChanged()
     },
     onError: (error) => toastError(error, '回复失败')
@@ -398,6 +425,7 @@ function TicketThreadSheet({
                     <span>{formatDate(message.createdAt)}</span>
                   </div>
                   <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+                  <AttachmentList attachments={message.attachments} />
                 </div>
               ))}
             </div>
@@ -415,6 +443,10 @@ function TicketThreadSheet({
                   placeholder="补充信息或回复客服；提交后工单会重新进入待处理"
                 />
               </Field>
+              <Field>
+                <FieldLabel>截图（可选）</FieldLabel>
+                <AttachmentPicker value={files} onChange={setFiles} disabled={reply.isPending} />
+              </Field>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Button
                   variant="outline"
@@ -430,7 +462,7 @@ function TicketThreadSheet({
                       toast.error('请输入内容')
                       return
                     }
-                    reply.mutate(content.trim())
+                    reply.mutate({ content: content.trim(), files })
                   }}
                   disabled={reply.isPending}
                 >

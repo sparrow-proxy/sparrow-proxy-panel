@@ -1,7 +1,29 @@
 import { sql } from 'drizzle-orm'
-import { boolean, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import {
+  boolean,
+  customType,
+  index,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid
+} from 'drizzle-orm/pg-core'
 import { ticketAuthorTypeEnum, ticketStatusEnum } from './enums'
 import { users } from './identity'
+
+/**
+ * bytea：截图直接存库，部署不需要额外挂载数据卷（容器里 /app 对 nextjs 只读）。
+ *
+ * 注意：drizzle-kit 0.31 的 pgNativeTypes 里没有 bytea，生成的 SQL 会写成
+ * `"data" "bytea"`（带引号、非法）。每次新增 bytea 列的迁移都需要手工去掉引号。
+ */
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType() {
+    return 'bytea'
+  }
+})
 
 /**
  * 工单：用户提问 → 自动分派处理人 → 双方在同一个会话里往来。
@@ -82,4 +104,32 @@ export const ticketMessages = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
   },
   (table) => [index('ticket_messages_ticket_idx').on(table.ticketId, table.createdAt)]
+)
+
+/**
+ * 工单附件（截图）。
+ *
+ * 存库而不是存盘：面板容器没有持久化数据卷，且 /app 对运行用户只读，
+ * 落盘会在重启/重建后丢文件。截图一般几百 KB，bytea 足够。
+ *
+ * 上传后先不绑定（message_id / ticket_id 为空），建单/回复时凭 attachmentIds 认领；
+ * 未被认领的记录不会出现在任何接口里。
+ */
+export const ticketAttachments = pgTable(
+  'ticket_attachments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ticketId: uuid('ticket_id').references(() => tickets.id, { onDelete: 'cascade' }),
+    messageId: uuid('message_id').references(() => ticketMessages.id, { onDelete: 'cascade' }),
+    uploaderId: uuid('uploader_id').references(() => users.id, { onDelete: 'set null' }),
+    filename: text('filename').notNull(),
+    mimeType: text('mime_type').notNull(),
+    size: integer('size').notNull(),
+    data: bytea('data').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [
+    index('ticket_attachments_message_idx').on(table.messageId),
+    index('ticket_attachments_ticket_idx').on(table.ticketId)
+  ]
 )

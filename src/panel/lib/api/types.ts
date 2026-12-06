@@ -76,7 +76,16 @@ export interface TicketMessageDto {
   content: string
   /** 内部备注：用户端不会拿到 */
   internal: boolean
+  attachments: TicketAttachmentDto[]
   createdAt: string
+}
+
+/** 工单附件（截图）：只回元信息，图片本身走 /api/v1/user/ticket-attachments/{id} */
+export interface TicketAttachmentDto {
+  id: string
+  filename: string
+  mimeType: string
+  size: number
 }
 
 export interface TicketSummaryDto {

@@ -55,7 +55,7 @@
 | `MCP_*` | MCP 运营端点 | `MCP_DISABLED` `MCP_AUTH_REQUIRED` `MCP_TOKEN_INVALID` `MCP_CONFIRM_REQUIRED` `MCP_RATE_LIMITED` |
 | `USER_*` | 用户 | `USER_NOT_FOUND` `USER_DISABLED` `USER_EMAIL_TAKEN` `USER_USERNAME_TAKEN` |
 | `INVITE_*` | 邀请码 | `INVITE_CODE_REQUIRED` `INVITE_CODE_INVALID` |
-| `TICKET_*` | 工单 | `TICKET_NOT_FOUND` `TICKET_CLOSED` `TICKET_CATEGORY_NOT_FOUND` `TICKET_ASSIGNEE_NOT_FOUND` |
+| `TICKET_*` / `ATTACHMENT_*` | 工单与截图 | `TICKET_NOT_FOUND` `TICKET_CLOSED` `TICKET_CATEGORY_NOT_FOUND` `TICKET_ASSIGNEE_NOT_FOUND` `ATTACHMENT_MISSING` `ATTACHMENT_TYPE_INVALID` `ATTACHMENT_TOO_LARGE` `ATTACHMENT_NOT_FOUND` `ATTACHMENT_COUNT_EXCEEDED` |
 | `PLAN_*` | 商品 | `PLAN_OUT_OF_STOCK` `PLAN_INACTIVE` |
 | `ORDER_*` | 订单 | `ORDER_NOT_FOUND` `ORDER_ALREADY_PAID` `ORDER_EXPIRED` |
 | `PAY_*` | 支付 | `PAY_SIGN_INVALID` `PAY_GATEWAY_UNAVAILABLE` `PAY_AMOUNT_MISMATCH` |
@@ -235,6 +235,8 @@ METHOD \n PATH \n TIMESTAMP \n NONCE \n SHA256(body)
 | POST | `/api/v1/user/tickets/{id}/messages` | 用户补充/回复（工单转回待处理；已关闭 422 `TICKET_CLOSED`） |
 | POST | `/api/v1/user/tickets/{id}/close` | 关闭自己的工单 |
 | GET | `/api/v1/user/ticket-categories` | 可选的问题类别（含兜底类别） |
+| POST | `/api/v1/user/ticket-attachments` | 上传工单截图（multipart，字段 `file`；图片 ≤ 5 MB），返回附件 id |
+| GET | `/api/v1/user/ticket-attachments/{id}` | 读取截图（工单归属人或工单管理员；其余 404） |
 | GET | `/api/v1/user/notifications` | 站内信 |
 
 ---

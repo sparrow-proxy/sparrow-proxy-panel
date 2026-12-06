@@ -15,6 +15,7 @@ import { systemCounters, ticketCategories, ticketMessages, tickets, users } from
 import { resolveMailProvider, sendMail } from '@/lib/notify'
 import { buildTicketCreatedMessage } from '@/lib/services/mail'
 import { getTicketConfig } from '@/lib/services/settings'
+import { attachmentsByMessageIds, bindAttachments } from '@/lib/services/ticket-attachments'
 import { siteUrl } from '@/lib/site-origin'
 
 /**
@@ -29,13 +30,17 @@ export type TicketReplyInput = z.infer<typeof ticketReplySchema>
 
 const assignee = alias(users, 'assignee')
 
-export function toMessageDto(row: typeof ticketMessages.$inferSelect): TicketMessageDto {
+export function toMessageDto(
+  row: typeof ticketMessages.$inferSelect,
+  attachments: TicketMessageDto['attachments'] = []
+): TicketMessageDto {
   return {
     id: row.id,
     authorType: row.authorType,
     authorName: row.authorName,
     content: row.content,
     internal: row.internal,
+    attachments,
     createdAt: row.createdAt.toISOString()
   }
 }
@@ -159,12 +164,21 @@ export async function createTicket(
       })
       .returning()
 
-    await tx.insert(ticketMessages).values({
+    const [message] = await tx
+      .insert(ticketMessages)
+      .values({
+        ticketId: row.id,
+        authorType: 'user',
+        authorId: user.id,
+        authorName: user.username,
+        content: input.content
+      })
+      .returning({ id: ticketMessages.id })
+
+    await bindAttachments(tx, input.attachmentIds, {
+      uploaderId: user.id,
       ticketId: row.id,
-      authorType: 'user',
-      authorId: user.id,
-      authorName: user.username,
-      content: input.content
+      messageId: message.id
     })
 
     return row
@@ -249,7 +263,13 @@ export async function getTicketById(id: string): Promise<TicketRecord> {
     .where(eq(ticketMessages.ticketId, id))
     .orderBy(asc(ticketMessages.createdAt))
 
-  return { ...toSummaryDto(row), userId: row.userId, messages: messages.map(toMessageDto) }
+  const attachments = await attachmentsByMessageIds(messages.map((message) => message.id))
+
+  return {
+    ...toSummaryDto(row),
+    userId: row.userId,
+    messages: messages.map((message) => toMessageDto(message, attachments.get(message.id) ?? []))
+  }
 }
 
 /** 用户端：只能看自己的工单；内部备注不返回 */
@@ -276,14 +296,24 @@ export async function replyMyTicket(
   }
 
   await db.transaction(async (tx) => {
-    await tx.insert(ticketMessages).values({
+    const [message] = await tx
+      .insert(ticketMessages)
+      .values({
+        ticketId: id,
+        authorType: 'user',
+        authorId: user.id,
+        authorName: user.username,
+        content: input.content,
+        internal: false
+      })
+      .returning({ id: ticketMessages.id })
+
+    await bindAttachments(tx, input.attachmentIds, {
+      uploaderId: user.id,
       ticketId: id,
-      authorType: 'user',
-      authorId: user.id,
-      authorName: user.username,
-      content: input.content,
-      internal: false
+      messageId: message.id
     })
+
     await tx
       .update(tickets)
       .set({ status: 'open', lastMessageAt: new Date(), updatedAt: new Date() })

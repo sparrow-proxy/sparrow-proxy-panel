@@ -15,6 +15,7 @@ import type {
 import { db } from '@/lib/db'
 import { ticketCategories, ticketMessages, tickets, users } from '@/lib/db/schema'
 import { getTicketById, ticketSearchCondition, toSummaryDto, withoutOwner } from '@/lib/services/tickets'
+import { bindAttachments } from '@/lib/services/ticket-attachments'
 import { ticketUpdateSchema } from '@/lib/api/admin-ops'
 
 /**
@@ -136,14 +137,28 @@ export async function replyTicket(
   const internal = input.internal === true
 
   await db.transaction(async (tx) => {
-    await tx.insert(ticketMessages).values({
-      ticketId: id,
-      authorType: 'admin',
-      authorId: actor.id ?? null,
-      authorName: actor.label ?? null,
-      content: input.content,
-      internal
-    })
+    const [message] = await tx
+      .insert(ticketMessages)
+      .values({
+        ticketId: id,
+        authorType: 'admin',
+        authorId: actor.id ?? null,
+        authorName: actor.label ?? null,
+        content: input.content,
+        internal
+      })
+      .returning({ id: ticketMessages.id })
+
+    // 管理员附件也归属到本人的上传记录上；没有 actor.id 时不允许带附件
+    if (actor.id) {
+      await bindAttachments(tx, input.attachmentIds, {
+        uploaderId: actor.id,
+        ticketId: id,
+        messageId: message.id
+      })
+    } else if (input.attachmentIds && input.attachmentIds.length > 0) {
+      throw new ApiError(422, 'ATTACHMENT_NOT_FOUND', '无法确认附件归属，请重新上传')
+    }
     await tx
       .update(tickets)
       .set({

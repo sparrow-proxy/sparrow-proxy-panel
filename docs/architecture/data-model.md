@@ -200,6 +200,19 @@ id pk, order_id, gateway varchar(32), amount numeric, status enum(pending, succe
 
 id pk, ticket_id → tickets（cascade）, author_type enum(user, admin, system), author_id → users（set null）, author_name, content, internal bool（内部备注，用户端不返回）, created_at
 
+### ticket_attachments
+
+| 列 | 类型 | 说明 |
+|---|---|---|
+| id | uuid pk | |
+| ticket_id | uuid → tickets null | 建单/回复时认领后写入 |
+| message_id | uuid → ticket_messages null | 空 = 已上传但未认领（不出现在任何读接口） |
+| uploader_id | uuid → users | 认领时校验归属，防冒用他人附件 id |
+| filename / mime_type / size | | 只允许 PNG / JPEG / WebP / GIF，单张 ≤ 5 MB，每条消息 ≤ 3 张 |
+| data | bytea | 直接存库：面板容器没有持久化数据卷，落盘会在重建后丢文件 |
+
+> 注意：drizzle-kit 0.31 会把 bytea 生成成 `"bytea"`（带引号、非法），新增 bytea 列的迁移要手工去引号。
+
 > 自动分派：`category.assignee_id → settings.ticket.defaultAssigneeId → 未分派`。
 > 用户回复把工单转回 `open`；管理员回复（非内部备注）转为 `pending`。
 
@@ -436,8 +449,8 @@ users ─┬─ orders ─── plans ─── plan_node_groups ─── node
        │                                                                  ├─ agent_events
        ├─ personal_access_tokens                                          └─ node_certificates
        ├─ sessions
-       ├─ tickets ─── ticket_messages
-       │      └─ ticket_categories ─── (assignee → users)
+       ├─ tickets ─┬─ ticket_messages ─── ticket_attachments
+       │           └─ ticket_categories ─── (assignee → users)
        ├─ traffic_daily ─── traffic_logs(分区)
        └─ traffic_daily_node
 

@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
+import { AttachmentList, AttachmentPicker } from '@/components/common/ticket-attachments'
 import { TicketStatusBadge, TICKET_STATUS_LABELS } from '@/components/common/ticket-status'
 import {
   useAdminTicket,
@@ -46,6 +47,7 @@ function TicketSheetBody({
   const update = useUpdateTicket(ticket.id)
 
   const [content, setContent] = useState('')
+  const [files, setFiles] = useState<File[]>([])
   const [internal, setInternal] = useState(false)
 
   const data = detail.data ?? ticket
@@ -58,10 +60,11 @@ function TicketSheetBody({
       return
     }
     reply.mutate(
-      { content: text, internal },
+      { content: text, internal, files },
       {
         onSuccess: () => {
           setContent('')
+          setFiles([])
           toast.success(internal ? '已添加内部备注' : '已回复用户')
         },
         onError: (error) => toast.error(error.message)
@@ -198,6 +201,7 @@ function TicketSheetBody({
                     </span>
                   </div>
                   <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+                  <AttachmentList attachments={message.attachments} />
                 </div>
               ))}
             </div>
@@ -217,6 +221,10 @@ function TicketSheetBody({
               <FieldDescription>
                 {data.assigneeName ? `当前处理人：${data.assigneeName}` : '当前未分派，建议先指派处理人'}
               </FieldDescription>
+            </Field>
+            <Field>
+              <FieldLabel>截图（可选）</FieldLabel>
+              <AttachmentPicker value={files} onChange={setFiles} disabled={reply.isPending} />
             </Field>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="flex items-center gap-2 text-sm text-muted-foreground">
